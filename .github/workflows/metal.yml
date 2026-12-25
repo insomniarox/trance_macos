@@ -1,0 +1,98 @@
+name: Metal engine
+
+# The engine on Metal, measured beside the same engine over ANGLE on the same
+# machine, its pictures, and Qt's window showing them. Only on its own branch.
+on:
+  push:
+    branches: [metal-engine]
+    paths-ignore: [README.md]
+permissions:
+  contents: read
+concurrency:
+  group: metal-engine
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  engine:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          ref: angle-engine
+          path: angle-engine
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4
+        with:
+          version: '6.12.1'
+          cache: true
+          setup-python: false
+      - name: ANGLE, out of Electron
+        run: |
+          curl -sSfL -o e.zip https://github.com/electron/electron/releases/download/v43.10.1/electron-v43.10.1-darwin-arm64.zip
+          echo "6f5c559b4ff713dbb87b38c28b128a2f26b824041bf1188ea8fa41f5188598ba  e.zip" | shasum -a 256 -c
+          mkdir angle && unzip -oqj e.zip '*/libGLESv2.dylib' '*/libEGL.dylib' -d angle && ls -la angle
+          echo "ANGLE_LIBS=$PWD/angle" >> "$GITHUB_ENV"
+      - name: Build
+        run: |
+          cmake -S tests/metal -B b -G Ninja -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" -DANGLE="$PWD/angle-engine"
+          cmake --build b; ls -l b/bench-*
+          mkdir -p out/metal out/angle
+
+      # Each preset alone (see bench.cpp), so the pictures can be compared.
+      - name: Every preset
+        run: |
+          ls src/presets/*.json src/visitors/*.json > all.lst
+          for way in metal angle; do
+            echo "== $way"; time xargs -P 3 -n 1 perl -e 'alarm 60; exec @ARGV' b/bench-$way out/$way 640 360 20 < all.lst > out/$way.txt 2> out/$way.err || true
+            grep -c 'error 0 *$' out/$way.txt; grep -v 'error 0 *$' out/$way.txt | cut -c1-600 | head -8 || true; sort out/$way.err | uniq -c | sort -rn | cut -c1-400 | head -12
+          done
+
+      # In turns, four times each, as a runner's speed drifts.
+      - name: Six presets, both ways
+        run: |
+          p=(); for n in hero aurora neon-tunnel ferrofluid venation sovereign-lotus; do p+=(src/presets/$n.json); done
+          for turn in 1 2 3 4; do
+            for size in "1280 720" "1920 1080" "2560 1440"; do
+              for way in metal angle; do echo "== $way $size"; perl -e 'alarm 90; exec @ARGV' b/bench-$way - $size 90 "${p[@]}" || echo "ENDED $?"; done
+            done
+          done | tee out/six.txt
+          echo "== nothing 1280 720" | tee -a out/six.txt
+          b/bench-nothing - 1280 720 300 "${p[@]}" | tee -a out/six.txt
+
+      # Without MTL_DEBUG_LAYER_WARNING_MODE, which only had to say that what is
+      # set was set already.
+      - name: Metal's checker
+        env:
+          MTL_DEBUG_LAYER: 1
+          MTL_DEBUG_LAYER_ERROR_MODE: nslog
+        run: |
+          xargs -P 3 -n 24 perl -e 'alarm 240; exec @ARGV' b/bench-metal - 320 180 4 < all.lst > out/checker.txt 2>&1 || echo "ENDED"
+          grep -c 'error 0 *$' out/checker.txt; grep -v 'error 0 *$' out/checker.txt | cut -c1-400 | sort | uniq -c | sort -rn | head -20 || true
+
+      - name: The window
+        if: always()
+        run: |
+          run() { echo "== $*"; perl -e 'alarm 60; exec @ARGV' "$@" 2>&1 && echo "  ended well" || echo "  ENDED $?"; }
+          p=(); for n in hero aurora neon-tunnel ferrofluid venation sovereign-lotus; do p+=(src/presets/$n.json); done
+          {
+            run b/window check 6
+            run env RESIZE=1 b/window check 6
+            run env LATE=1 b/window check 6
+            run env MTL_DEBUG_LAYER=1 RESIZE=1 b/window check 4
+            run b/window show 14 "${p[@]}"
+            run env MTL_DEBUG_LAYER=1 b/window show 14 "${p[@]}"
+            run b/window grab out/window-hero.png 20 src/presets/hero.json
+          } | tee out/window.txt
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: metal
+          path: out
