@@ -70,19 +70,21 @@ int main() {
             @autoreleasepool {
                 during(0, [] { std::this_thread::sleep_for(std::chrono::milliseconds(200)); });
                 NSString *text = shader();
-                __block NSError *error = nil;
-                __block id<MTLLibrary> library = nil;
-                __block id<MTLRenderPipelineState> pipeline = nil;
-                during(1, [&] { library = [device newLibraryWithSource:text options:nil error:&error]; });
-                if (!library) {
-                    printf("%s\n", error.description.UTF8String);
-                    exit(1);
-                }
+                id<MTLLibrary> library = nil;
+                id<MTLRenderPipelineState> pipeline = nil;
+                during(1, [&] {
+                    NSError *error = nil;
+                    library = [device newLibraryWithSource:text options:nil error:&error];
+                    if (!library) {
+                        printf("%s\n", error.description.UTF8String);
+                        exit(1);
+                    }
+                });
                 MTLRenderPipelineDescriptor *what = [MTLRenderPipelineDescriptor new];
                 what.vertexFunction = [library newFunctionWithName:@"v"];
                 what.fragmentFunction = [library newFunctionWithName:@"f"];
                 what.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm;
-                during(2, [&] { pipeline = [device newRenderPipelineStateWithDescriptor:what error:&error]; });
+                during(2, [&] { pipeline = [device newRenderPipelineStateWithDescriptor:what error:nil]; });
                 during(3, [&] {
                     MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor renderPassDescriptor];
                     pass.colorAttachments[0].texture = target;
