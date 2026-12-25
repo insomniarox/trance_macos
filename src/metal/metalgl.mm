@@ -181,7 +181,7 @@ void Shared::compile(Shader &shader) {
     options.mathMode = way.startsWith("safe") ? MTLMathModeSafe : way.startsWith("quick") ? MTLMathModeFast : MTLMathModeRelaxed;
     options.mathFloatingPointFunctions = way.endsWith("exact") ? MTLMathFloatingPointFunctionsPrecise : MTLMathFloatingPointFunctionsFast;
     NSError *error = nil;
-    id<MTLLibrary> library = [device newLibraryWithSource:@((way.startsWith("hair") ? QByteArray(shader.made.text).replace("#define exp2 whole_exp2", "") : shader.made.text).constData()) options:options error:&error];
+    id<MTLLibrary> library = [device newLibraryWithSource:@(shader.made.text.constData()) options:options error:&error];
     shader.function = [library newFunctionWithName:@"shader"];
     if (!shader.function) {
         shader.log = said(error);

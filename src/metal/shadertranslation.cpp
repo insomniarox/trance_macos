@@ -23,14 +23,6 @@ static inline float mod(float a, float b) { return a - b * floor(a / b); }
 static inline vec2 mod(vec2 a, float b) { return a - b * floor(a / b); }
 static inline vec3 mod(vec3 a, float b) { return a - b * floor(a / b); }
 #define discard discard_fragment()
-// Metal's own may miss a power of two by a hair. The feedback pass rounds to
-// steps of such a power for the buffer to hold them exactly, and the card
-// cuts off what is short of one: every frame would lose a step.
-static inline vec3 whole_exp2(vec3 power) {
-  vec3 whole = floor(power), rest = power - whole;
-  return ldexp(select(exp2(rest), vec3(1.0), rest == 0.0), int3(whole));
-}
-#define exp2 whole_exp2
 )";
 
 struct Type {

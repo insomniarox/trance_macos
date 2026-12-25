@@ -56,11 +56,11 @@ jobs:
         run: |
           awk 'NR % 6 == 1' all.lst > some.lst; printf 'src/presets/%s.json\n' kundalini-prism spillway lodestar growth-rings hyperdrive >> some.lst
           p=(); for n in hero aurora neon-tunnel ferrofluid venation sovereign-lotus; do p+=(src/presets/$n.json); done
-          for way in hair hair-exact relaxed relaxed-exact safe-exact; do
+          for way in relaxed relaxed-exact safe-exact; do
             mkdir -p out/$way; export EXPERIMENT_MATH=$way
             xargs -P 3 -n 1 b/bench-metal out/$way 640 360 20 < some.lst > out/$way.txt 2>&1 || true
           done
-          for turn in 1 2; do for way in hair hair-exact relaxed relaxed-exact safe-exact; do echo "== $way"; EXPERIMENT_MATH=$way b/bench-metal - 1920 1080 60 "${p[@]}"; done; done | tee out/ways.txt
+          for turn in 1 2; do for way in relaxed relaxed-exact safe-exact; do echo "== $way"; EXPERIMENT_MATH=$way b/bench-metal - 1920 1080 60 "${p[@]}"; done; done | tee out/ways.txt
           unset EXPERIMENT_MATH
 
       # In turns, twice each, as a runner's speed drifts.

@@ -1023,6 +1023,8 @@ void TranceTests::overlayKeepsItsSize()
         }
         context.doneCurrent();
         QTest::qWait(20);
+        // Not every screen has shown a frame by then, which is what lays out.
+        test.layOut();
     };
     // The columns are counted in letters, so a letter must be what is drawn.
     auto *shown = qvariant_cast<QQuickItem *>(test.evaluate("debug"));

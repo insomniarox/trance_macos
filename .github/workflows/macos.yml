@@ -59,7 +59,8 @@ jobs:
 
       # Each test gets a process of its own, three at a time, and one that
       # takes over 100 s is stopped and named. A test that skips itself fails
-      # the run unless it is one of SKIPS_ALLOWED.
+      # the run unless it is one of SKIPS_ALLOWED. The presets are drawn forty
+      # to a process.
       - name: Test
         env:
           # Only one window at a time has the keyboard, so these run alone.
@@ -74,11 +75,13 @@ jobs:
         run: |
           mkdir -p logs; cd build/tests
           ./trance_tests -functions 2>/dev/null | sed -n 's/()$//p' |
-            grep -vxF -f <(printf '%s\n' initTestCase cleanupTestCase) > list.txt
+            grep -vxF -f <(printf '%s\n' initTestCase cleanupTestCase engineDrawsEveryPreset) > list.txt
+          ./trance_tests -datatags 2>/dev/null | sed -n 's/.* \(engineDrawsEveryPreset\) /\1:/p' >> list.txt
           cat > one.sh <<'S'
           start=$(date +%s)
-          perl -e 'alarm shift; exec @ARGV' 100 ./trance_tests "$1" > "../../logs/$1.log" 2>&1
-          echo "$? $(( $(date +%s) - start ))s $1"
+          log=${1/:/-} # a colon can't be in the name of a file kept
+          perl -e 'alarm shift; exec @ARGV' 100 ./trance_tests "$1" > "../../logs/$log.log" 2>&1
+          echo "$? $(( $(date +%s) - start ))s $log"
           S
           printf '%s\n' $KEYBOARD > keyboard.txt
           { grep -xF -f keyboard.txt list.txt | xargs -n 1 bash one.sh

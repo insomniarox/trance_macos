@@ -316,12 +316,12 @@ void main() {
   // nearest, which keeps a change smaller than half a step from ever
   // happening, so a slow fade stalls and leaves a stain. So the value is
   // rounded here, up or down at random in proportion to how near it is,
-  // which on average keeps all of it. Half floats then hold it exactly;
-  // 8 bits get it a quarter of a step up, which every card stores as the
-  // step itself.
+  // which on average keeps all of it. It is written a quarter of a step up,
+  // which every card stores as the step itself: neither 1 / 255 nor every
+  // card's exp2 is exact, and one that falls short would lose a whole step.
   vec3 quantum = u_wide > 0.5 ? exp2(floor(log2(max(c, vec3(6.103515625e-05)))) - 10.0) : vec3(1.0 / 255.0);
   c = floor(c / quantum + f_hash(gl_FragCoord.xy + u_seed * vec2(113.0, 59.0))) * quantum;
-  if (u_wide < 0.5) c += 0.25 / 255.0;
+  c += 0.25 * quantum;
   // A value that is not a number would stay in the picture for good, as
   // whatever is drawn onto it stays not a number too, unless the card
   // happens to drop it on the way. Black lets the picture build up again.
