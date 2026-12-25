@@ -26,7 +26,7 @@ defaults:
 jobs:
   build:
     runs-on: macos-26
-    timeout-minutes: 25
+    timeout-minutes: 45
     env:
       QT_FORCE_STDERR_LOGGING: 1
     steps:
@@ -98,21 +98,38 @@ jobs:
             exit 1
           fi
 
-      # TEMPORARY: does arrowsGoOnFromThePreset fail now and then with either engine?
+      # TEMPORARY, two questions: does the card hang for this engine alone, and
+      # does arrowsGoOnFromThePreset fail with this engine alone?
       - uses: actions/checkout@v7
         if: always()
         with:
           ref: angle-engine
           path: angle-engine
-      - name: One test, again and again
+      - name: Hangs
         if: always()
         run: |
           cmake -S angle-engine -B angle-build -G Ninja -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" > /dev/null
           cmake --build angle-build > /dev/null
-          mkdir -p logs/again
+          mkdir -p logs/hang logs/again
+          cat > hang.sh <<'S'
+          way=$1 dir=$2 test=$3 n=$4 out=$PWD/logs/hang/$1-$3-$4.log
+          cd $dir/tests; perl -e 'alarm 100; exec @ARGV' ./trance_tests $test > $out 2>&1; code=$?
+          echo "$way $test exit $code hangs $(grep -ac 'GPU Hang' $out) ignored $(grep -ac 'Ignored (for' $out)"
+          S
+          few() { for n in 1 2 3 4 5 6; do echo "$1 $2 fadeIsTheSameAtAnyRate $n"; done; for n in 1 2 3; do echo "$1 $2 layersLayDownTheSameLightAtAnyFrameRate $n"; done; }
+          { few plain build | xargs -P 3 -L 1 bash hang.sh
+            few angle angle-build | xargs -P 3 -L 1 bash hang.sh
+            few flying1 build | DIAG_FLYING=1 xargs -P 3 -L 1 bash hang.sh
+            few passes16 build | DIAG_PASSES=16 xargs -P 3 -L 1 bash hang.sh
+            few alone build | xargs -P 1 -L 1 bash hang.sh
+          } | sort | uniq -c | tee logs/hang/_summary.txt
+          grep -ah "Metal:" logs/hang/*.log | grep -v Ignored | cut -c1-900 | head -6
+      - name: Arrows
+        if: always()
+        run: |
           for i in $(seq 25); do for way in build angle-build; do
-            (cd $way/tests; perl -e 'alarm 30; exec @ARGV' ./trance_tests arrowsGoOnFromThePreset) > logs/again/$way-$i.log 2>&1
-            echo "$way $? $(grep -a '^FAIL' logs/again/$way-$i.log | cut -c1-200)"
+            (cd $way/tests; perl -e 'alarm 30; exec @ARGV' ./trance_tests arrowsGoOnFromThePreset) > logs/again/$way-$i.log 2>&1 && code=0 || code=$?
+            echo "$way $code"
           done; done | sort | uniq -c | tee logs/again/_summary.txt
 
       - uses: actions/upload-artifact@v7

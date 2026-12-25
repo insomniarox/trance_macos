@@ -2,6 +2,7 @@
 
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
+#include <QByteArrayList>
 #include <QHash>
 #include <QtDebug>
 #include <QtNumeric>
@@ -359,9 +360,11 @@ id<MTLCommandBuffer> Drawing::open() {
     if (!commands) {
         Flying &flying = *shared->flying;
         std::unique_lock lock(flying.mutex);
-        flying.landed.wait(lock, [&] { return flying.frames < MostFlying; });
+        flying.landed.wait(lock, [&] { return flying.frames < (qEnvironmentVariableIsSet("DIAG_FLYING") ? qEnvironmentVariableIntValue("DIAG_FLYING") : MostFlying); });
         ++flying.frames;
-        commands = [shared->queue commandBuffer];
+        MTLCommandBufferDescriptor *watched = [MTLCommandBufferDescriptor new]; // DIAG
+        watched.errorOptions = MTLCommandBufferErrorOptionEncoderExecutionStatus;
+        commands = [shared->queue commandBufferWithDescriptor:watched];
     }
     return commands;
 }
@@ -403,7 +406,9 @@ void Drawing::commit() {
     passes = 0;
     [commands addCompletedHandler:^(id<MTLCommandBuffer> finished) {
         if (finished.error)
-            qWarning("Metal: %s", said(finished.error).constData());
+            qWarning("Metal: %s; card %.1f ms, waited %.1f ms %s", said(finished.error).constData(), (finished.GPUEndTime - finished.GPUStartTime) * 1000,
+                     (finished.kernelEndTime - finished.kernelStartTime) * 1000,
+                     finished.error.userInfo[MTLCommandBufferEncoderInfoErrorKey] ? [[finished.error.userInfo[MTLCommandBufferEncoderInfoErrorKey] description] UTF8String] : "no passes told"); // DIAG
         std::lock_guard lock(flying->mutex);
         flying->failed = flying->failed || finished.error;
         flying->cardSeconds += finished.GPUEndTime - finished.GPUStartTime;
@@ -504,6 +509,8 @@ void Drawing::draw(GLint first, GLsizei count) {
     }
     [pass drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:NSUInteger(first) vertexCount:NSUInteger(count)];
     ++work.draws;
+    pass.label = [NSString stringWithFormat:@"%@ | %dx%d draw %d count %d %s", pass.label ? pass.label : @"", int(on.width), int(on.height), work.draws, count,
+                  QByteArrayList(program->names.keys().mid(0, 4)).join(' ').constData()]; // DIAG
 }
 
 // ----------------------------------------------------- shaders and programs
@@ -741,7 +748,7 @@ void MetalFunctions::glBindFramebuffer(GLenum target, GLuint name) {
         now.readFrom = name;
     // Here, and not as a pass begins: by then its vertices are in this
     // frame's memory already.
-    if (now.passes >= MostPasses)
+    if (now.passes >= (qEnvironmentVariableIsSet("DIAG_PASSES") ? qEnvironmentVariableIntValue("DIAG_PASSES") : MostPasses))
         now.commit();
 }
 
