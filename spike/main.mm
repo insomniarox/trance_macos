@@ -25,6 +25,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <thread>
 #include <vector>
 
 #include "angle.h"
@@ -38,6 +39,9 @@ namespace {
 using GL = AngleFunctions;
 enum class Order { Wait, NoWait, Finish };
 Order order = Order::Wait;
+// ANGLE draws only once Qt's frame has long been handed over: without waiting
+// every frame must be stale.
+bool late = false;
 std::atomic<int> checked{0}, stale{0}, torn{0}, overrun{0}, resized{0}, gpuErrors{0};
 
 // Where a frame's time went, in ms: the drawing thread's own.
@@ -201,6 +205,7 @@ public:
         QObject::connect(window, &QQuickWindow::afterRendering, &m_here, [this] { read(); }, Qt::DirectConnection);
     }
     ~PictureNode() override {
+        catchUp();
         m_context.makeCurrent(nullptr);
         m_content.reset();
         release();
@@ -210,6 +215,7 @@ public:
     void sync(const QSize &size, const QRectF &rect) {
         QElapsedTimer clock;
         clock.start();
+        catchUp();
         m_context.makeCurrent(nullptr);
         QList<QSGTexture *> old;
         if (size != m_size) {
@@ -237,6 +243,10 @@ public:
     }
 
 private:
+    void catchUp() {
+        if (m_late.joinable())
+            m_late.join();
+    }
     id<MTLCommandBuffer> commands() {
         return (__bridge id<MTLCommandBuffer>)m_window->rendererInterface()->getResource(m_window, QSGRendererInterface::CommandListResource);
     }
@@ -248,14 +258,25 @@ private:
         Slot &slot = m_slots[m_at];
         overrun += slot.reading->load() != 0;
         slot.number = ++m_number;
-        m_content->draw(slot.picture.fbo, m_size.width(), m_size.height(), slot.number);
+        if (late) {
+            m_context.doneCurrent();
+            m_late = std::thread([this, fbo = slot.picture.fbo] {
+                QThread::msleep(40);
+                m_context.makeCurrent(nullptr);
+                m_content->draw(fbo, m_size.width(), m_size.height(), uint32_t(m_number));
+                angle::signalWhenDrawn(m_event, m_number);
+                m_context.doneCurrent();
+            });
+        } else {
+            m_content->draw(slot.picture.fbo, m_size.width(), m_size.height(), slot.number);
+        }
         if (order == Order::Finish) {
             GL::glFinish();
             return;
         }
         QElapsedTimer clock;
         clock.start();
-        if (!angle::signalWhenDrawn(m_event, m_number))
+        if (!late && !angle::signalWhenDrawn(m_event, m_number))
             qFatal("no signal");
         now.flush = take(clock);
         if (order == Order::NoWait)
@@ -321,6 +342,7 @@ private:
     id<MTLSharedEvent> m_event = nil;
     uint64_t m_number = 0;
     bool m_due = false;
+    std::thread m_late;
     QObject m_here;
 };
 
@@ -365,6 +387,7 @@ int main(int argc, char **argv) {
     const int number = arguments.value(3).toInt();
     if (mode == "check")
         order = how == "wait" ? Order::Wait : how == "finish" ? Order::Finish : Order::NoWait;
+    late = qEnvironmentVariableIsSet("SPIKE_LATE");
     QOffscreenSurface surface;
     surface.create();
     const QStringList size = qEnvironmentVariable("SPIKE_SIZE", "1280x720").split('x');

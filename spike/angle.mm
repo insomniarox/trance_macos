@@ -4,6 +4,7 @@
 #include <QOpenGLContext>
 #include <QThread>
 #include <dlfcn.h>
+#include <vector>
 
 namespace {
 
@@ -51,6 +52,50 @@ void *angleFunction(const char *name) {
 bool angleAsksFirst() {
     static const bool asks = !qEnvironmentVariableIsSet("SPIKE_NOPOLL");
     return asks;
+}
+
+static thread_local std::vector<unsigned> linked;
+void angleLinked(unsigned program) {
+    static const bool warms = !qEnvironmentVariableIsSet("SPIKE_NOWARM");
+    if (warms && current && current->shareContext())
+        linked.push_back(program);
+}
+void angleWarmUp() {
+    if (linked.empty())
+        return;
+    using F = AngleFunctions;
+    // The kinds of picture a preset's shaders draw to: half-float and 8 bits.
+    static thread_local unsigned vao = 0, textures[2], fbos[2];
+    if (!vao) {
+        F::glGenVertexArrays(1, &vao);
+        F::glGenTextures(2, textures);
+        F::glGenFramebuffers(2, fbos);
+        for (int i = 0; i < 2; ++i) {
+            F::glBindTexture(GL_TEXTURE_2D, textures[i]);
+            if (i)
+                F::glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 4, 4, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+            else
+                F::glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, 4, 4, 0, GL_RGBA, GL_HALF_FLOAT, nullptr);
+            F::glBindFramebuffer(GL_FRAMEBUFFER, fbos[i]);
+            F::glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, textures[i], 0);
+        }
+        F::glBindTexture(GL_TEXTURE_2D, 0);
+    }
+    F::glBindVertexArray(vao);
+    F::glViewport(0, 0, 4, 4);
+    for (const unsigned program : linked) {
+        GLint ok = 0;
+        F::glGetProgramiv(program, GL_LINK_STATUS, &ok);
+        if (!ok)
+            continue;
+        F::glUseProgram(program);
+        for (const unsigned fbo : fbos) {
+            F::glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+            F::glDrawArrays(GL_TRIANGLES, 0, 3);
+        }
+    }
+    F::glUseProgram(0);
+    linked.clear();
 }
 void angleNaps() { QThread::usleep(500); }
 

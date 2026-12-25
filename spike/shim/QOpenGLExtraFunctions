@@ -9,6 +9,11 @@
 void *angleFunction(const char *name);
 bool angleAsksFirst();
 void angleNaps();
+// Metal only finishes a program at the first draw with it, for the kind of
+// picture drawn to. The thread that builds shaders makes that draw itself,
+// so that the thread that draws doesn't stand still for it.
+void angleLinked(unsigned program);
+void angleWarmUp();
 class AngleFunctions {
 public:
     void initializeOpenGLFunctions() {}
@@ -58,7 +63,11 @@ public:
     ANGLE_FN(glDrawArrays)
     ANGLE_FN(glEnable)
     ANGLE_FN(glEnableVertexAttribArray)
-    ANGLE_FN(glFinish)
+    static void glFinish() {
+        static const auto f = reinterpret_cast<decltype(&::glFinish)>(angleFunction("glFinish"));
+        angleWarmUp();
+        f();
+    }
     ANGLE_FN(glFlush)
     ANGLE_FN(glFramebufferTexture2D)
     ANGLE_FN(glGenBuffers)
@@ -73,7 +82,11 @@ public:
     ANGLE_FN_WAITS(glGetShaderiv, GL_COMPILE_STATUS)
     ANGLE_FN(glGetString)
     ANGLE_FN(glGetUniformLocation)
-    ANGLE_FN(glLinkProgram)
+    static void glLinkProgram(GLuint program) {
+        static const auto f = reinterpret_cast<decltype(&::glLinkProgram)>(angleFunction("glLinkProgram"));
+        f(program);
+        angleLinked(program);
+    }
     ANGLE_FN(glPixelStorei)
     ANGLE_FN(glReadPixels)
     ANGLE_FN(glShaderSource)
