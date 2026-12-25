@@ -10,7 +10,7 @@ find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 OpenGL Ne
 if(Qt6_VERSION VERSION_LESS 6.8.0)
     message(FATAL_ERROR "Trance needs Qt 6.8 or newer; this is Qt ${Qt6_VERSION}.")
 endif()
-if(UNIX)
+if(UNIX AND NOT APPLE)
     find_package(Qt6 REQUIRED COMPONENTS DBus)
 endif()
 # Qt's defaults as of 6.8, the oldest Qt Trance builds with: among them, QML
@@ -112,6 +112,11 @@ if(WIN32)
     # M_PI and its like, which Microsoft's <cmath> keeps back unless asked,
     # and no min and max macros from its windows.h.
     target_compile_definitions(trance_core PUBLIC _USE_MATH_DEFINES NOMINMAX)
+elseif(APPLE)
+    target_sources(trance_core PRIVATE src/audiocapture_macos.cpp src/awake_macos.cpp src/nowplaying_macos.cpp)
+    target_link_libraries(trance_core PUBLIC "-framework IOKit" "-framework CoreFoundation")
+    # Every OpenGL call is marked deprecated in Apple's headers.
+    target_compile_definitions(trance_core PUBLIC GL_SILENCE_DEPRECATION)
 else()
     target_sources(trance_core PRIVATE
         src/audiocapture_pipewire.cpp src/awake_freedesktop.cpp src/nowplaying_mpris.cpp src/theme_hyprland.cpp)
@@ -210,7 +215,7 @@ endif()
 # make install, for where there is no package: cmake --install build, with
 # CMAKE_INSTALL_PREFIX=/usr to move it from /usr/local.
 install(TARGETS trance RUNTIME DESTINATION bin)
-if(UNIX)
+if(UNIX AND NOT APPLE)
     install(FILES pkgbuild/trance.desktop DESTINATION share/applications)
     install(FILES pkgbuild/trance.svg DESTINATION share/icons/hicolor/scalable/apps)
 endif()

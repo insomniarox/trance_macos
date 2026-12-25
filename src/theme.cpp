@@ -17,7 +17,7 @@ Theme::~Theme() {
 
 Theme::Theme(const QString &directory, QObject *parent, const QString &hyprland)
     : QObject(parent), m_directory(directory) {
-#ifdef Q_OS_UNIX
+#if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
     // Omarchy is looked for where it would be. Elsewhere there is none to
     // find, and only a directory that was asked for is followed.
     if (m_directory.isEmpty())
@@ -29,7 +29,7 @@ Theme::Theme(const QString &directory, QObject *parent, const QString &hyprland)
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, [this] { m_debounce.start(); });
     connect(&m_debounce, &QTimer::timeout, this, &Theme::reload);
 
-#ifdef Q_OS_UNIX
+#if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
     followHyprland(hyprland, directory.isEmpty());
 #endif
     reload();

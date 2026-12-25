@@ -3,11 +3,11 @@
 
 #include <QClipboard>
 #include <QFontMetricsF>
-#ifdef Q_OS_UNIX
+#if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
 #include <QDBusConnection>
 #include <QDBusContext>
 #include <QDBusMessage>
-#else
+#elif defined(Q_OS_WIN)
 #include <qt_windows.h>
 #endif
 
@@ -158,7 +158,7 @@ void TranceTests::themeReadsEveryColor()
 
 void TranceTests::themeFollowsHyprlandRounding()
 {
-#ifdef Q_OS_UNIX
+#if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
     // A stand-in Hyprland: one socket answers questions and hangs up,
     // the other announces what happens.
     QTemporaryDir dir;
@@ -1092,7 +1092,7 @@ void TranceTests::screenStaysOnWhileThereIsSomethingToWatch()
     QVERIFY2(test.said.isEmpty(), qPrintable(test.said.join('\n')));
 }
 
-#ifdef Q_OS_UNIX
+#if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
 // A stand-in for the desktop's service, which answers when told to and
 // keeps what it was asked.
 class FakeScreenSaver : public QObject, protected QDBusContext {
@@ -1131,7 +1131,7 @@ private:
 // the answer may come after it is no longer wanted.
 void TranceTests::askingToStayOnIsTakenBack()
 {
-#ifdef Q_OS_UNIX
+#if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
     if (!QDBusConnection::sessionBus().isConnected())
         QSKIP("No session bus here");
     // On a connection and by a name of its own, so that the desktop's own
@@ -1177,7 +1177,7 @@ void TranceTests::askingToStayOnIsTakenBack()
     // Gone with the window, it holds nothing.
     QTRY_VERIFY(desktop.held.isEmpty());
     QDBusConnection::disconnectFromBus("fake-screensaver");
-#else
+#elif defined(Q_OS_WIN)
     // Windows answers with the state that was set before.
     {
         Awake awake;

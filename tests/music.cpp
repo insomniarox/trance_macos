@@ -506,7 +506,7 @@ void TranceTests::windowsShareTheAnalysis()
 
 void TranceTests::captureListsWhatThereIsToHear()
 {
-#ifdef Q_OS_UNIX
+#if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
     const QByteArray dump = QByteArray(
         "[ { 'id': 80, 'type': 'PipeWire:Interface:Node', 'info': { 'state': 'running', 'props': { 'media.class': "
         "'Stream/Output/Audio', 'application.name': 'Spotify', 'node.name': 'spotify', 'object.serial': 292 } } "
@@ -545,7 +545,7 @@ void TranceTests::captureListsWhatThereIsToHear()
 // most with nothing plugged in, all named after the chipset.
 void TranceTests::captureLeavesOutWhatIsNotPluggedIn()
 {
-#ifdef Q_OS_UNIX
+#if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
     const auto node = [](int id, const char *mediaClass, const char *name, const char *description, int socket) {
         return QString("{ 'id': %1, 'type': 'PipeWire:Interface:Node', 'info': { 'props': { 'media.class': '%2', "
                        "'node.name': '%3', 'node.description': 'Alder Lake Audio Controller %4', 'device.id': 48, "

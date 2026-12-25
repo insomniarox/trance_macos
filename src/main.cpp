@@ -44,7 +44,7 @@ int main(int argc, char *argv[]) {
     // always is one, and Qt's stand-in for a display has no OpenGL there to
     // render and check with, so the real one is used and nothing is shown.
     if (isCliCommand(command)) {
-#ifndef Q_OS_WIN
+#if !defined(Q_OS_WIN) && !defined(Q_OS_MACOS)
         qputenv("QT_QPA_PLATFORM", "offscreen");
 #endif
         QGuiApplication app(argc, argv);
