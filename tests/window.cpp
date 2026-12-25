@@ -10,6 +10,7 @@
 #elif defined(Q_OS_WIN)
 #include <qt_windows.h>
 #elif defined(Q_OS_MACOS)
+#include <CoreFoundation/CoreFoundation.h>
 #include <IOKit/pwr_mgt/IOPMLib.h>
 #endif
 
@@ -1189,7 +1190,7 @@ void TranceTests::askingToStayOnIsTakenBack()
         CFDictionaryRef all = nullptr;
         if (IOPMCopyAssertionsByProcess(&all) != kIOReturnSuccess || !all)
             return -1;
-        const int pid = int(getpid());
+        const int pid = int(QCoreApplication::applicationPid());
         CFNumberRef key = CFNumberCreate(nullptr, kCFNumberIntType, &pid);
         const auto mine = static_cast<CFArrayRef>(CFDictionaryGetValue(all, key));
         const int count = mine ? int(CFArrayGetCount(mine)) : 0;
