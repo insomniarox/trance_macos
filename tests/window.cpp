@@ -800,8 +800,12 @@ void TranceTests::arrowsGoOnFromThePreset()
     for (int step = 0; step < 40; ++step) {
         QTest::keyClick(test.window, Qt::Key_Down);
         QTest::qWait(33);
-        const double y = list->property("contentY").toDouble(), row = list->property("currentIndex").toInt() * height;
-        QVERIFY2(row >= y && row + height <= y + list->height(), qPrintable(QString("step %1: row at %2, view from %3").arg(step).arg(row).arg(y)));
+        const auto y = [&] { return list->property("contentY").toDouble(); };
+        const double row = list->property("currentIndex").toInt() * height;
+        // The list scrolls with the window's next frame, which on CI's Macs
+        // came up to 0.3 s late at the first scroll.
+        QTRY_VERIFY2_WITH_TIMEOUT(row >= y() && row + height <= y() + list->height(),
+                                  qPrintable(QString("step %1: row at %2, view from %3").arg(step).arg(row).arg(y())), 2000);
     }
     // A search starts from its first match.
     for (const Qt::Key key : {Qt::Key_A, Qt::Key_U, Qt::Key_R, Qt::Key_O})
