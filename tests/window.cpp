@@ -3,12 +3,14 @@
 
 #include <QClipboard>
 #include <QFontMetricsF>
-#ifdef Q_OS_UNIX
+#ifdef Q_OS_LINUX
 #include <QDBusConnection>
 #include <QDBusContext>
 #include <QDBusMessage>
-#else
+#elif defined(Q_OS_WIN)
 #include <qt_windows.h>
+#elif defined(Q_OS_MACOS)
+#include <IOKit/pwr_mgt/IOPMLib.h>
 #endif
 
 
@@ -118,6 +120,10 @@ void TranceTests::initTestCase()
     // Whatever a test makes without a folder of its own writes under
     // ~/.qttest, never into the real ~/.config/trance.
     QStandardPaths::setTestModeEnabled(true);
+#ifdef Q_OS_MACOS
+    // Test mode doesn't reach the folder Trance uses there.
+    qputenv("HOME", (QDir::homePath() + "/.qttest").toUtf8());
+#endif
 }
 
 // Colors drifting on their own always go somewhere new, never to mono,
@@ -158,7 +164,7 @@ void TranceTests::themeReadsEveryColor()
 
 void TranceTests::themeFollowsHyprlandRounding()
 {
-#ifdef Q_OS_UNIX
+#ifdef Q_OS_LINUX
     // A stand-in Hyprland: one socket answers questions and hangs up,
     // the other announces what happens.
     QTemporaryDir dir;
@@ -1092,7 +1098,7 @@ void TranceTests::screenStaysOnWhileThereIsSomethingToWatch()
     QVERIFY2(test.said.isEmpty(), qPrintable(test.said.join('\n')));
 }
 
-#ifdef Q_OS_UNIX
+#ifdef Q_OS_LINUX
 // A stand-in for the desktop's service, which answers when told to and
 // keeps what it was asked.
 class FakeScreenSaver : public QObject, protected QDBusContext {
@@ -1131,7 +1137,7 @@ private:
 // the answer may come after it is no longer wanted.
 void TranceTests::askingToStayOnIsTakenBack()
 {
-#ifdef Q_OS_UNIX
+#ifdef Q_OS_LINUX
     if (!QDBusConnection::sessionBus().isConnected())
         QSKIP("No session bus here");
     // On a connection and by a name of its own, so that the desktop's own
@@ -1177,7 +1183,33 @@ void TranceTests::askingToStayOnIsTakenBack()
     // Gone with the window, it holds nothing.
     QTRY_VERIFY(desktop.held.isEmpty());
     QDBusConnection::disconnectFromBus("fake-screensaver");
-#else
+#elif defined(Q_OS_MACOS)
+    // How many of these macOS says this process holds.
+    const auto held = [] {
+        CFDictionaryRef all = nullptr;
+        if (IOPMCopyAssertionsByProcess(&all) != kIOReturnSuccess || !all)
+            return -1;
+        const int pid = int(getpid());
+        CFNumberRef key = CFNumberCreate(nullptr, kCFNumberIntType, &pid);
+        const auto mine = static_cast<CFArrayRef>(CFDictionaryGetValue(all, key));
+        const int count = mine ? int(CFArrayGetCount(mine)) : 0;
+        CFRelease(key);
+        CFRelease(all);
+        return count;
+    };
+    {
+        Awake awake;
+        QCOMPARE(held(), 0);
+        awake.setWanted(true);
+        QTRY_COMPARE(held(), 1);
+        awake.setWanted(false);
+        QTRY_COMPARE(held(), 0);
+        awake.setWanted(true);
+        QTRY_COMPARE(held(), 1);
+    }
+    // Gone with the window, it holds nothing.
+    QTRY_COMPARE(held(), 0);
+#elif defined(Q_OS_WIN)
     // Windows answers with the state that was set before.
     {
         Awake awake;

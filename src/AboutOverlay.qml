@@ -106,7 +106,7 @@ Rectangle {
                 }
                 Label {
                     Layout.fillWidth: true
-                    text: qsTr("A music visualizer for Linux and Windows 11")
+                    text: qsTr("A music visualizer for macOS")
                     font.pixelSize: Ui.small
                     color: Ui.textDim
                     elide: Text.ElideRight

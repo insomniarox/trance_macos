@@ -7,10 +7,10 @@
 #include <QGuiApplication>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QStandardPaths>
 #include <QSysInfo>
 #include <QUrl>
 
+#include "folders.h"
 #include "theme.h"
 
 namespace {
@@ -18,7 +18,7 @@ namespace {
 App *sharedApp = nullptr;
 
 QString configPath(const QString &directory) {
-    return directory.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/trance"
+    return directory.isEmpty() ? configFolder()
                                : directory;
 }
 
@@ -79,6 +79,8 @@ QVariantMap App::about() const {
         yours += preset.builtin ? 0 : 1;
 #ifdef Q_OS_WIN
     const QString sound = "WASAPI", titles = "Windows media controls";
+#elif defined(Q_OS_MACOS)
+    const QString sound = "none yet", titles = "none yet";
 #else
     const QString sound = "PipeWire", titles = "MPRIS";
 #endif

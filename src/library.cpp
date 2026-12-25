@@ -1,5 +1,6 @@
 #include "library.h"
 
+#include "folders.h"
 #include "preset.h"
 
 #include <QDir>
@@ -7,12 +8,11 @@
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QSaveFile>
-#include <QStandardPaths>
 #include <algorithm>
 
 Library::Library(const QString &userDirectory)
     : m_userDirectory(userDirectory.isEmpty()
-                          ? QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/trance/presets"
+                          ? configFolder() + "/presets"
                           : userDirectory) {
     reload();
 }

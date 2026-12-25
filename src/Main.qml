@@ -193,8 +193,9 @@ ApplicationWindow {
     Shortcut { sequence: "S"; enabled: !win.typing; onActivated: win.toggleSide("settings") }
     Shortcut { sequence: "Ctrl+,"; onActivated: win.toggleSide("settings") }
     Shortcut { sequence: "D"; enabled: !win.typing; onActivated: Settings.debug = !Settings.debug }
-    Shortcut { sequence: "Ctrl+Tab"; enabled: win.editorVisible; onActivated: win.editorTab = (win.editorTab + 1) % (editor.item as EditorPanel).tabNames.length }
-    Shortcut { sequence: "Ctrl+Shift+Tab"; enabled: win.editorVisible; onActivated: win.editorTab = (win.editorTab + (editor.item as EditorPanel).tabNames.length - 1) % (editor.item as EditorPanel).tabNames.length }
+    // Control on a Mac too, where Ctrl means Command and Command+Tab is the system's.
+    Shortcut { sequence: Ui.mac ? "Meta+Tab" : "Ctrl+Tab"; enabled: win.editorVisible; onActivated: win.editorTab = (win.editorTab + 1) % (editor.item as EditorPanel).tabNames.length }
+    Shortcut { sequence: Ui.mac ? "Meta+Shift+Tab" : "Ctrl+Shift+Tab"; enabled: win.editorVisible; onActivated: win.editorTab = (win.editorTab + (editor.item as EditorPanel).tabNames.length - 1) % (editor.item as EditorPanel).tabNames.length }
     Shortcut {
         sequences: ["F", "F11"]; enabled: !win.typing
         onActivated: win.toggleFullScreen()
