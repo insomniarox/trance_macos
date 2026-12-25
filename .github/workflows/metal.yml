@@ -17,7 +17,6 @@ defaults:
 
 jobs:
   engine:
-    if: false # DIAG, one Mac at a time
     runs-on: macos-26
     timeout-minutes: 25
     steps:

@@ -26,7 +26,7 @@ defaults:
 jobs:
   build:
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 25
     env:
       QT_FORCE_STDERR_LOGGING: 1
     steps:
@@ -91,40 +91,16 @@ jobs:
           echo "$(grep -c '^0 ' _summary.txt) of $(wc -l < ../build/tests/list.txt) passed"
           failed=$(awk '$1 != 0 {print $3}' _summary.txt)
           for test in $failed; do echo "== $test"; tail -25 "${test/:/-}.log"; done
+          # These runners' card hangs now and then, whoever draws. A test may
+          # pass all the same, so it is said here.
+          hung=$(grep -al 'GPU Hang' ./*.log || true)
+          [ -z "$hung" ] || echo "::warning title=The card hung::" $hung
           skipped=$(sed -n 's/^SKIP   : TranceTests::\([A-Za-z0-9_]*\)(.*/\1/p' ./*.log | sort -u |
             grep -vxF -f <(printf '%s\n' $SKIPS_ALLOWED) || true)
           if [ -n "$failed$skipped" ]; then
             echo "::error title=Tests::Failed or stopped:" $failed "- skipped:" $skipped
             exit 1
           fi
-
-      # TEMPORARY: does the card hang for a program that has nothing of this
-      # engine, while ANGLE's tests run beside it?
-      - uses: actions/checkout@v7
-        if: always()
-        with:
-          ref: angle-engine
-          path: angle-engine
-      - name: Who hangs the card
-        if: always()
-        run: |
-          cmake -S angle-engine -B angle-build -G Ninja -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" > /dev/null
-          cmake --build angle-build > /dev/null
-          clang++ -std=c++17 -O2 -fobjc-arc tests/metal/control.mm -framework Metal -framework Foundation -o control
-          mkdir -p logs/who
-          cat > who.sh <<'S'
-          cd $1/tests; perl -e 'alarm 100; exec @ARGV' ./trance_tests "$3" > "$OLDPWD/logs/who/$2-${3/:/-}.log" 2>&1 || echo "  $2 failed $3"
-          S
-          suite() { # which build, its name
-            rm -f stop; ./control stop > logs/who/_control-$2.txt & sleep 1
-            sort -u build/tests/list.txt | grep -vxF -f build/tests/keyboard.txt | sed "s|^|$1 $2 |" | xargs -P 3 -L 1 bash who.sh > logs/who/_failed-$2.txt || true
-            touch stop; wait
-            { echo "== beside $2"; cat logs/who/_control-$2.txt logs/who/_failed-$2.txt
-              echo "  tests with a hang: $(grep -al 'GPU Hang' logs/who/$2-*.log | wc -l)"; } | tee -a logs/who/_summary.txt
-          }
-          suite angle-build angle1; suite build metal1; suite angle-build angle2
-          rm -f stop; ./control stop > logs/who/_control-none.txt & sleep 60; touch stop; wait
-          { echo "== beside nothing"; cat logs/who/_control-none.txt; } | tee -a logs/who/_summary.txt
 
       - uses: actions/upload-artifact@v7
         if: always()
