@@ -139,6 +139,8 @@ struct Shared {
     std::unordered_map<GLuint, std::shared_ptr<Program>> programs;
     // Every preset goes with the same vertex shader, built once.
     std::map<QByteArray, std::pair<MetalShader, id<MTLFunction>>> vertexShaders;
+    // For glBlitFramebuffer, by the kind of picture.
+    std::map<MTLPixelFormat, id<MTLRenderPipelineState>> stretchers;
 
     GLuint name() {
         std::lock_guard lock(mutex);
@@ -154,6 +156,7 @@ struct Shared {
     void link(Program &program);
     id<MTLRenderPipelineState> pipeline(Program &program, MTLPixelFormat format, const Blend &blend,
                                         const VertexArray *vertices);
+    id<MTLRenderPipelineState> stretcher(MTLPixelFormat format);
 };
 
 void Shared::compile(Shader &shader) {
@@ -174,6 +177,9 @@ void Shared::compile(Shader &shader) {
     // Fast, but for what is not a number or is infinite, which the shaders
     // look for (the feedback pass keeps both out of the picture).
     options.mathMode = MTLMathModeRelaxed;
+    const QByteArray way = qgetenv("EXPERIMENT_MATH");
+    options.mathMode = way.startsWith("safe") ? MTLMathModeSafe : way.startsWith("quick") ? MTLMathModeFast : MTLMathModeRelaxed;
+    options.mathFloatingPointFunctions = way.endsWith("exact") ? MTLMathFloatingPointFunctionsPrecise : MTLMathFloatingPointFunctionsFast;
     NSError *error = nil;
     id<MTLLibrary> library = [device newLibraryWithSource:@(shader.made.text.constData()) options:options error:&error];
     shader.function = [library newFunctionWithName:@"shader"];
@@ -273,6 +279,33 @@ id<MTLRenderPipelineState> Shared::pipeline(Program &program, MTLPixelFormat for
         qWarning("Metal: %s", program.log.constData());
     }
     ++pipelines;
+    return made;
+}
+
+// Metal's own copy can't change a picture's size, so this draws it.
+id<MTLRenderPipelineState> Shared::stretcher(MTLPixelFormat format) {
+    __strong id<MTLRenderPipelineState> &made = stretchers[format];
+    if (made)
+        return made;
+    static NSString *const text = @R"(#include <metal_stdlib>
+using namespace metal;
+vertex float4 over(uint i [[vertex_id]]) {
+  return float4(float((i << 1) & 2) * 2.0 - 1.0, float(i & 2) * 2.0 - 1.0, 0.0, 1.0);
+}
+fragment float4 stretch(float4 at [[position]], texture2d<float> from [[texture(0)]], constant float2 &size [[buffer(0)]]) {
+  constexpr sampler smooth(filter::linear);
+  return from.sample(smooth, at.xy / size);
+}
+)";
+    NSError *error = nil;
+    id<MTLLibrary> library = [device newLibraryWithSource:text options:nil error:&error];
+    MTLRenderPipelineDescriptor *wanted = [MTLRenderPipelineDescriptor new];
+    wanted.vertexFunction = [library newFunctionWithName:@"over"];
+    wanted.fragmentFunction = [library newFunctionWithName:@"stretch"];
+    wanted.colorAttachments[0].pixelFormat = format;
+    made = [device newRenderPipelineStateWithDescriptor:wanted error:&error];
+    if (!made)
+        qFatal("Metal: %s", said(error).constData());
     return made;
 }
 
@@ -716,23 +749,14 @@ void MetalFunctions::glFramebufferTexture2D(GLenum, GLenum, GLenum, GLuint textu
 GLenum MetalFunctions::glCheckFramebufferStatus(GLenum) { return GL_FRAMEBUFFER_COMPLETE; }
 
 // The whole of one picture onto the whole of another, which is all the engine
-// asks. Metal's own copy can't change the size.
+// asks.
 void MetalFunctions::glBlitFramebuffer(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum) {
     @autoreleasepool {
         Drawing &now = Drawing::now();
         id<MTLTexture> from = now.picture(now.readFrom), to = now.picture(now.drawTo);
         if (!from || !to)
             return;
-        static NSString *const text = @"#include <metal_stdlib>\nusing namespace metal;\n"
-            "vertex float4 over(uint i [[vertex_id]]) { return float4(float((i << 1) & 2) * 2.0 - 1.0, float(i & 2) * 2.0 - 1.0, 0.0, 1.0); }\n"
-            "fragment float4 stretch(float4 at [[position]], texture2d<float> from [[texture(0)]], constant float2 &size [[buffer(0)]]) {\n"
-            "  constexpr sampler smooth(filter::linear);\n  return from.sample(smooth, at.xy / size);\n}\n";
-        id<MTLLibrary> library = [now.shared->device newLibraryWithSource:text options:nil error:nil];
-        MTLRenderPipelineDescriptor *wanted = [MTLRenderPipelineDescriptor new];
-        wanted.vertexFunction = [library newFunctionWithName:@"over"];
-        wanted.fragmentFunction = [library newFunctionWithName:@"stretch"];
-        wanted.colorAttachments[0].pixelFormat = to.pixelFormat;
-        id<MTLRenderPipelineState> pipeline = [now.shared->device newRenderPipelineStateWithDescriptor:wanted error:nil];
+        id<MTLRenderPipelineState> pipeline = now.shared->stretcher(to.pixelFormat);
         const float size[2] = {float(to.width), float(to.height)};
         now.begin(to, MTLLoadActionDontCare);
         [now.pass setRenderPipelineState:pipeline];
