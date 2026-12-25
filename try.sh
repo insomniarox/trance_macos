@@ -38,8 +38,8 @@ export ANGLE_LIBS
 [ "${1:-}" = build ] && { echo "Built, in $AT"; exit 0; }
 
 # No serial number or name of the Mac: what is saved here gets shared.
-{ sw_vers; system_profiler SPHardwareDataType | grep -E "Chip|Model Name|Cores|Memory"
-  system_profiler SPDisplaysDataType | grep -E "Chipset|Cores|Resolution|Refresh|Looks"; } | tee out/mac.txt
+{ sw_vers; system_profiler SPHardwareDataType | grep -E "Chip|Model Name|Cores|Memory" || true
+  system_profiler SPDisplaysDataType | grep -E "Chipset|Cores|Resolution|Refresh|Looks" || true; } | tee out/mac.txt
 date "+%F %T" > out/start.txt
 limit() { perl -e 'alarm shift; exec @ARGV' "$@" 2>&1 || echo "  ENDED $?"; }
 
