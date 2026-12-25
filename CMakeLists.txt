@@ -248,6 +248,10 @@ if(BUILD_TESTING)
         tests/drawing.cpp tests/rates.cpp tests/mashups.cpp tests/show.cpp tests/commands.cpp
         tests/window.cpp ${TRANCE_TSAN_SHIM})
     target_link_libraries(trance_tests PRIVATE trance_core trance_coreplugin Qt6::Test)
+    if(APPLE)
+        target_sources(trance_tests PRIVATE tests/metal.mm)
+        set_source_files_properties(tests/metal.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc SKIP_PRECOMPILE_HEADERS ON)
+    endif()
     # Each test file would otherwise compile tests.h's headers again (3.2 s);
     # precompiled, a change to one file rebuilds in 3-5 s instead of 6-8.
     target_precompile_headers(trance_tests PRIVATE tests/tests.h)
