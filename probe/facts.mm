@@ -42,8 +42,9 @@ static std::vector<AudioObjectID> ids(AudioObjectPropertySelector p) {
     return v;
 }
 
-int main() { @autoreleasepool {
-    gl();
+int main(int argc, char **argv) { @autoreleasepool {
+    setvbuf(stdout, nullptr, _IONBF, 0);
+    if (argc > 1) { gl(); return 0; }
     for (AudioObjectID d : ids(kAudioHardwarePropertyDevices))
         printf("device: %s (%s)\n", text(d, kAudioObjectPropertyName).UTF8String, text(d, kAudioDevicePropertyDeviceUID).UTF8String);
     AudioObjectID out = 0; UInt32 size = sizeof out;

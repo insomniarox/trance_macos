@@ -20,7 +20,7 @@ jobs:
       matrix:
         os: [macos-15, macos-26]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v7
       - name: Machine
@@ -32,30 +32,39 @@ jobs:
           clang++ -std=c++17 -fobjc-arc -mmacosx-version-min=14.4 probe/facts.mm -o probe/facts -framework Foundation -framework CoreAudio -framework OpenGL \
             -Wl,-sectcreate,__TEXT,__info_plist,probe/Info.plist
           codesign -s - -f -i com.eoschaos.trance.probe probe/facts
+      - name: OpenGL
+        run: probe/facts gl
       - name: As the runner is
-        run: probe/facts || true
+        run: |
+          try() { perl -e 'alarm shift; exec @ARGV' "$@" || echo "ended with $?: ${*:2}"; killall afplay 2>/dev/null || true; }
+          try 15 afplay -t 2 src/demo.wav
+          try 40 probe/facts
       - name: Permissions the image gives
         run: |
           for db in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "/Library/Application Support/com.apple.TCC/TCC.db"; do
-            echo "== $db"; sudo sqlite3 "$db" "select service,client,client_type,auth_value from access where service like '%Audio%' or service like '%Micro%' or service like '%Screen%'" || true
+            echo "== $db"; sudo sqlite3 "$db" "select service,client,client_type,auth_value from access where service like '%Audio%' or service like '%Micro%'" || true
           done
-          log show --last 2m --predicate 'subsystem == "com.apple.TCC"' --style compact 2>/dev/null | grep -iE 'AudioCapture|probe' | tail -8 || true
-      - name: With BlackHole
-        run: |
-          time brew install --cask blackhole-2ch || brew install blackhole-2ch || true
-          sudo killall coreaudiod || true; sleep 3
-          probe/facts || true
+          perl -e 'alarm 30; exec @ARGV' log show --last 2m --predicate 'process == "tccd"' --style compact 2>/dev/null | grep -iE 'AudioCapture' | tail -6 | cut -c1-400 || true
       - name: With permission given
         run: |
-          db="$HOME/Library/Application Support/com.apple.TCC/TCC.db"
-          sudo sqlite3 "$db" ".schema access" | head -30
-          for c in /bin/bash com.eoschaos.trance.probe "$PWD/probe/facts" /opt/hca/hosted-compute-agent "$HOME/actions-runner/run.sh"; do
-            t=1; case "$c" in com.*) t=0;; esac
-            sudo sqlite3 "$db" "insert or replace into access (service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier,flags) values ('kTCCServiceAudioCapture','$c',$t,2,3,1,'UNUSED',0)" || true
-          done
-          sudo killall tccd || true; sleep 1
-          probe/facts || true
-          log show --last 1m --predicate 'subsystem == "com.apple.TCC"' --style compact 2>/dev/null | grep -iE 'AudioCapture' | tail -8 || true
+          try() { perl -e 'alarm shift; exec @ARGV' "$@" || echo "ended with $?: ${*:2}"; killall afplay 2>/dev/null || true; }
+          give() {
+            for db in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "/Library/Application Support/com.apple.TCC/TCC.db"; do
+              for c in /bin/bash com.eoschaos.trance.probe "$PWD/probe/facts" /opt/hca/hosted-compute-agent "$(ps -axo comm | grep -m1 Runner.Worker)" "$(ps -axo comm | grep -m1 Runner.Listener)"; do
+                t=1; case "$c" in com.*) t=0;; esac
+                sudo sqlite3 "$db" "insert or replace into access (service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier,flags) values ('kTCCServiceAudioCapture','$c',$t,$1,3,1,'UNUSED',0)" || true
+              done
+            done
+            sudo killall tccd || true; sleep 1
+          }
+          echo "== denied"; give 0; try 40 probe/facts
+          echo "== allowed"; give 2; try 40 probe/facts
+          echo "== allowed, with BlackHole as the output"
+          perl -e 'alarm 100; exec @ARGV' brew install --cask blackhole-2ch 2>&1 | tail -2 || true
+          perl -e 'alarm 60; exec @ARGV' brew install switchaudio-osx 2>&1 | tail -1 || true
+          sudo killall coreaudiod || true; sleep 3
+          SwitchAudioSource -t output -s "BlackHole 2ch" || true
+          try 15 afplay -t 2 src/demo.wav; try 40 probe/facts
 
   trance:
     strategy:
@@ -85,14 +94,17 @@ jobs:
           time cmake --build build
           mkdir -p shots logs
       # No timeout command on macOS: perl's alarm ends what hangs.
-      - name: Commands
+      - name: Where rendering's time goes
         if: matrix.part == 'tests'
         run: |
-          cap() { perl -e 'alarm shift; exec @ARGV' "$@"; echo "exit $? : ${*:2}"; }
+          cap() { local s=$(date +%s); perl -e 'alarm shift; exec @ARGV' "$@" && r=0 || r=$?; echo "exit $r, $(( $(date +%s) - s )) s: ${*:2}"; }
           cap 20 build/trance version
-          cap 20 build/trance list | tail -2
-          cap 40 build/trance check "Neon Tunnel" Whitecaps Hero
-          for p in "Neon Tunnel" Hero Aurora; do cap 60 build/trance render "$p" -o "shots/$p.png" --seconds 2 --json; done
+          for size in 64x36 320x180 1280x720; do cap 60 build/trance render Hero -o "shots/hero-$size.png" --size $size --seconds 0.5 --json; done
+          build/trance render "Neon Tunnel" -o "shots/neon.png" --size 640x360 --seconds 2 --json & pid=$!
+          sleep 5; sample $pid 4 -file logs/render-sample.txt > /dev/null 2>&1 || true
+          sleep 20; kill -9 $pid 2>/dev/null || true
+          sed -n '/Sort by top of stack/,/Binary Images/p' logs/render-sample.txt | head -25
+          cap 60 build/trance check "Neon Tunnel" Whitecaps Hero
       - name: The window
         if: matrix.part == 'tests'
         run: |
