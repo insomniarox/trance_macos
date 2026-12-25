@@ -62,10 +62,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-15, qt: 6.8.3 }
-          - { os: macos-26, qt: 6.12.1 }
+          - { os: macos-15, qt: 6.8.3, part: tests }
+          - { os: macos-26, qt: 6.12.1, part: tests }
+          - { os: macos-26, qt: 6.12.1, part: draw }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 20
+    env:
+      QT_FORCE_STDERR_LOGGING: 1
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -76,41 +79,58 @@ jobs:
           version: ${{ matrix.qt }}
           cache: true
           setup-python: false
-      - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" -DCMAKE_OSX_DEPLOYMENT_TARGET=14.4
       - name: Build
-        run: time cmake --build build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" -DCMAKE_OSX_DEPLOYMENT_TARGET=14.4
+          time cmake --build build
+          mkdir -p shots logs
+      # No timeout command on macOS: perl's alarm ends what hangs.
       - name: Commands
+        if: matrix.part == 'tests'
         run: |
-          build/trance version; build/trance list | wc -l; build/trance check "Neon Tunnel" Whitecaps Hero
-          for p in "Neon Tunnel" Hero Aurora; do time build/trance render "$p" -o "shots/$p.png" --seconds 2 --json; done
+          cap() { perl -e 'alarm shift; exec @ARGV' "$@"; echo "exit $? : ${*:2}"; }
+          cap 20 build/trance version
+          cap 20 build/trance list | tail -2
+          cap 40 build/trance check "Neon Tunnel" Whitecaps Hero
+          for p in "Neon Tunnel" Hero Aurora; do cap 60 build/trance render "$p" -o "shots/$p.png" --seconds 2 --json; done
       - name: The window
-        if: always()
+        if: matrix.part == 'tests'
         run: |
-          mkdir -p shots "$HOME/Library/Preferences/trance"
+          for dir in Preferences "Application Support"; do mkdir -p "$HOME/Library/$dir/trance"; done
           printf '[General]\ndebug=true\nsource=system\n' > "$HOME/Library/Preferences/trance/settings.ini"
-          QSG_INFO=1 QT_FORCE_STDERR_LOGGING=1 build/trance > window.log 2>&1 &
-          for i in $(seq 30); do sleep 1; build/trance current && break; done || true
-          build/trance preset Whitecaps || true; sleep 5
-          screencapture -x shots/window.png || true
-          build/trance quit || true
-          cat window.log | head -60
+          QSG_INFO=1 build/trance > logs/window.log 2>&1 &
+          window=$!
+          for i in $(seq 20); do sleep 1; perl -e 'alarm 3; exec @ARGV' build/trance current && break; done || true
+          perl -e 'alarm 5; exec @ARGV' build/trance preset Whitecaps || true
+          sleep 6; screencapture -x shots/window.png || true
+          sample $window 2 -file logs/window-sample.txt > /dev/null 2>&1 || true
+          perl -e 'alarm 5; exec @ARGV' build/trance quit || true
+          sleep 1; kill -9 $window 2>/dev/null || true
+          head -60 logs/window.log
+      # Each test in a process of its own, so that one that hangs or crashes
+      # says which it is.
       - name: Test
-        if: always()
+        if: matrix.part == 'tests'
         run: |
           cd build/tests
-          export QT_FORCE_STDERR_LOGGING=1
-          rest=$(./trance_tests -functions 2>&1 | grep '()$' | sed 's/()$//' | grep -vxE 'engineDrawsEveryPreset|initTestCase|cleanupTestCase')
-          ( time ./trance_tests engineDrawsEveryPreset ) > draw.log 2>&1 &
-          time ./trance_tests $rest > rest.log 2>&1 || true
-          wait || true
-          grep -hE '^(FAIL|SKIP|QFATAL|Totals)|Loc:|Actual|Expected' rest.log draw.log || true
-          tail -5 draw.log rest.log
+          ./trance_tests -functions 2>/dev/null | grep '()$' | sed 's/()$//' | grep -vxE 'engineDrawsEveryPreset|initTestCase|cleanupTestCase' > list.txt
+          wc -l list.txt
+          cat > one.sh <<'S'
+          s=$(date +%s); perl -e 'alarm 100; exec @ARGV' ./trance_tests "$1" > "../../logs/$1.log" 2>&1; c=$?
+          echo "$c $(( $(date +%s) - s ))s $1 $(grep -c '^SKIP' "../../logs/$1.log")"
+          S
+          time xargs -P 3 -n 1 bash one.sh < list.txt > ../../logs/_summary.txt
+          sort -rn ../../logs/_summary.txt | awk '$1 != 0 || $4 > 0'
+          echo "passed: $(awk '$1 == 0 && $4 == 0' ../../logs/_summary.txt | wc -l) of $(wc -l < list.txt)"
+      - name: Draw every preset
+        if: matrix.part == 'draw'
+        run: |
+          cd build/tests
+          time perl -e 'alarm 900; exec @ARGV' ./trance_tests engineDrawsEveryPreset 2>&1 | tee ../../logs/draw.log | grep -E '^(PASS|FAIL|SKIP|Totals)|real'
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: probe-${{ matrix.os }}
+          name: probe-${{ matrix.os }}-${{ matrix.part }}
           path: |
             shots
-            window.log
-            build/tests/*.log
+            logs

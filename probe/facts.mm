@@ -57,19 +57,22 @@ int main() { @autoreleasepool {
     printf("tap: create %d, id %u\n", (int)e, tap);
     if (e) return 0;
     NSDictionary *whole = @{ @kAudioAggregateDeviceNameKey : @"probe", @kAudioAggregateDeviceUIDKey : NSUUID.UUID.UUIDString,
-        @kAudioAggregateDeviceIsPrivateKey : @YES, @kAudioAggregateDeviceTapAutoStartKey : @YES,
-        @kAudioAggregateDeviceMainSubDeviceKey : text(out, kAudioDevicePropertyDeviceUID),
-        @kAudioAggregateDeviceSubDeviceListKey : @[ @{@kAudioSubDeviceUIDKey : text(out, kAudioDevicePropertyDeviceUID)} ],
+        @kAudioAggregateDeviceIsPrivateKey : @YES,
         @kAudioAggregateDeviceTapListKey : @[ @{@kAudioSubTapUIDKey : d.UUID.UUIDString, @kAudioSubTapDriftCompensationKey : @YES} ] };
     AudioObjectID device = 0; e = AudioHardwareCreateAggregateDevice((__bridge CFDictionaryRef)whole, &device);
     printf("tap: aggregate %d\n", (int)e);
-    __block std::atomic<long> calls{0}; __block double loudest = 0; __block unsigned buffers = 0, bytes = 0;
+    AudioObjectPropertyAddress desc = {kAudioTapPropertyDescription, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain};
+    CATapDescription *same = d; 
+    printf("tap: writing the description again (denied if not 0): %d\n", (int)AudioObjectSetPropertyData(tap, &desc, 0, nullptr, sizeof(void *), &same));
+    static std::atomic<long> calls{0}; static double loudest = 0; static unsigned buffers = 0, bytes = 0;
     AudioDeviceIOProcID proc = nullptr;
     e = AudioDeviceCreateIOProcIDWithBlock(&proc, device, nullptr, ^(const AudioTimeStamp *, const AudioBufferList *in, const AudioTimeStamp *, AudioBufferList *, const AudioTimeStamp *) {
         ++calls; buffers = in->mNumberBuffers;
         for (UInt32 b = 0; b < in->mNumberBuffers; ++b) { bytes = in->mBuffers[b].mDataByteSize; const float *x = (const float *)in->mBuffers[b].mData;
             for (UInt32 i = 0; x && i < in->mBuffers[b].mDataByteSize / 4; ++i) loudest = fmax(loudest, fabs(x[i])); } });
     const OSStatus started = AudioDeviceStart(device, proc);
+    [NSThread sleepForTimeInterval:1];
+    printf("tap: callbacks in a second with nothing playing: %ld\n", calls.load());
     NSTask *play = [NSTask launchedTaskWithLaunchPath:@"/usr/bin/afplay" arguments:@[ @"-t", @"3", @"src/demo.wav" ]];
     [NSThread sleepForTimeInterval:1.5];
     for (AudioObjectID p : ids(kAudioHardwarePropertyProcessObjectList)) printf("process: %s\n", text(p, kAudioProcessPropertyBundleID).UTF8String);
