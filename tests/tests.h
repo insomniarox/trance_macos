@@ -295,6 +295,9 @@ private slots:
     void themeFollowsHyprlandRounding();
     void pictureNeverStopsAsking_data();
     void pictureNeverStopsAsking();
+#ifdef __APPLE__ // moc doesn't know Q_OS_MACOS
+    void windowShowsTheFrameJustDrawn();
+#endif
     void windowLoadsEveryPanel();
     void listMenuKeepsThePreset();
     void savingLeavesTheListInPlace();

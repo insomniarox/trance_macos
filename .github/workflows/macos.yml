@@ -57,31 +57,15 @@ jobs:
           build/trance list | wc -l
           build/trance check Hero
 
-      # The runner's OpenGL is Apple's software renderer, some sixty times
-      # slower than Mesa's, so each test gets a process of its own, three at a
-      # time, and one that takes over 100 s is stopped and named. SLOW are
-      # those that draw too much for that. UNEXPLAINED fail there and pass on
-      # Linux: to be looked into, not forgotten.
+      # Each test gets a process of its own, three at a time, and one that
+      # takes over 200 s is stopped and named. A test that skips itself fails
+      # the run unless it is one of SKIPS_ALLOWED.
       - name: Test
         env:
-          # The window's own drawing without OpenGL, as the tests have it on
-          # Linux: there is no graphics card here, and with every frame taking
-          # a second or more the window tests run out of time.
-          QT_QUICK_BACKEND: software
-          SLOW: >-
-            engineDrawsEveryPreset heldSettingsDrawAtTheirEnd engineHoldsLineWidths
-            layersLayDownTheSameLightAtAnyFrameRate blurSpreadsTheSameAtAnyRateAndSize
-            bloomReachesTheSameShareOfTheScreenAtAnySize bloomTakesInEverySparkOfALargePicture
-            pictureKeepsToTheLineLimit engineDrawsWireframes transitionsDrawTheirOwnPatterns
-            ripplesComeAndGoWithAChange onlyDrawingMovesTheWater
-            thicknessZeroDrawsNoLines lightFlowRunsAlongTheLight sharpenIsTheSameAtAnyRate
-            fadeIsTheSameAtAnyRate maxBlendNeverGrowsPastTheLayer drawingLeavesTheSameWakeAtAnyRate
-            solidWireframeHidesWhatIsBehindIt wakeSettingsDrawOnlyWhenUsed overlayKeepsItsSize
           # Only one window at a time has the keyboard, so these run alone.
           KEYBOARD: >-
             windowLoadsEveryPanel keysAnswerListsAndQuestions arrowsGoOnFromThePreset
             typedTextIsKept newPresetTakesAPaste
-          UNEXPLAINED: meshCopiesDrawAsLayers engineWaitsForShadersBuiltElsewhere
           SKIPS_ALLOWED: >-
             browserStarCost editorTickCost mashupExposureAudit
             captureListsWhatThereIsToHear captureLeavesOutWhatIsNotPluggedIn captureStartsAndStops
@@ -90,10 +74,14 @@ jobs:
         run: |
           mkdir -p logs; cd build/tests
           ./trance_tests -functions 2>/dev/null | sed -n 's/()$//p' |
-            grep -vxF -f <(printf '%s\n' initTestCase cleanupTestCase $SLOW $UNEXPLAINED) > list.txt
+            grep -vxF -f <(printf '%s\n' initTestCase cleanupTestCase engineDrawsEveryPreset) > list.txt
+          # Forty presets take most of a minute, so each forty is a run of its own.
+          ./trance_tests -datatags 2>/dev/null |
+            sed -n 's/^TranceTests engineDrawsEveryPreset /engineDrawsEveryPreset:/p' >> list.txt
+          grep -q '^engineDrawsEveryPreset:' list.txt
           cat > one.sh <<'S'
           start=$(date +%s)
-          perl -e 'alarm shift; exec @ARGV' 100 ./trance_tests "$1" > "../../logs/$1.log" 2>&1
+          perl -e 'alarm shift; exec @ARGV' 200 ./trance_tests "$1" > "../../logs/${1/:/-}.log" 2>&1
           echo "$? $(( $(date +%s) - start ))s $1"
           S
           printf '%s\n' $KEYBOARD > keyboard.txt
@@ -102,7 +90,7 @@ jobs:
           cd ../../logs
           echo "$(grep -c '^0 ' _summary.txt) of $(wc -l < ../build/tests/list.txt) passed"
           failed=$(awk '$1 != 0 {print $3}' _summary.txt)
-          for test in $failed; do echo "== $test"; tail -25 "$test.log"; done
+          for test in $failed; do echo "== $test"; tail -25 "${test/:/-}.log"; done
           skipped=$(sed -n 's/^SKIP   : TranceTests::\([A-Za-z0-9_]*\)(.*/\1/p' ./*.log | sort -u |
             grep -vxF -f <(printf '%s\n' $SKIPS_ALLOWED) || true)
           if [ -n "$failed$skipped" ]; then

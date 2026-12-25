@@ -63,7 +63,13 @@ int main(int argc, char *argv[]) {
     format.setProfile(QSurfaceFormat::CoreProfile);
     format.setAlphaBufferSize(8);
     QSurfaceFormat::setDefaultFormat(format);
+#ifdef Q_OS_MACOS
+    // But for macOS, where the engine draws with Metal through ANGLE, and so
+    // does Qt Quick (see angle/angleitem.mm).
+    QQuickWindow::setGraphicsApi(QSGRendererInterface::Metal);
+#else
     QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
+#endif
     QQuickWindow::setDefaultAlphaBuffer(true);
 
     QGuiApplication app(argc, argv);
