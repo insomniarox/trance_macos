@@ -178,7 +178,7 @@ void Shared::compile(Shader &shader) {
     MTLCompileOptions *options = [MTLCompileOptions new];
     // Fast, but for what is not a number or is infinite, which the shaders
     // look for (the feedback pass keeps both out of the picture). Exact sin,
-    // pow and the like changed no picture and took up to twice as long.
+    // pow and the like changed next to nothing and took up to twice as long.
     options.mathMode = MTLMathModeRelaxed;
     NSError *error = nil;
     id<MTLLibrary> library = [device newLibraryWithSource:@(shader.made.text.constData()) options:options error:&error];

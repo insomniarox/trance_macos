@@ -90,6 +90,7 @@ jobs:
             run env MTL_DEBUG_LAYER=1 b/window show 14 "${p[@]}"
             run b/window grab out/window-hero.png 20 src/presets/hero.json
           } | tee out/window.txt
+          perl -e 'alarm 90; exec @ARGV' lldb -b -o run -k 'thread backtrace all' -k quit -- b/window grab out/again.png 20 src/presets/hero.json > out/crash.txt 2>&1 || true
           sleep 5; cp ~/Library/Logs/DiagnosticReports/*.ips out/ 2>/dev/null || true
 
       - uses: actions/upload-artifact@v7
