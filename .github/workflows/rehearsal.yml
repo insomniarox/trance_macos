@@ -1,0 +1,28 @@
+name: Rehearsal
+# try.sh on a Mac with nothing but Apple's command line tools in use.
+on:
+  push:
+    branches: [real-mac]
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          ls /Library/Developer/CommandLineTools/usr/bin | grep -c .
+          sudo xcode-select -s /Library/Developer/CommandLineTools
+          sudo mv /opt/homebrew /opt/homebrew-away
+          env -i HOME="$HOME" USER="$USER" TMPDIR="$TMPDIR" PATH=/usr/bin:/bin:/usr/sbin:/sbin TRANCE_SIZE=1280x720 bash ./try.sh
+          du -sh ~/trance-try
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: results-${{ matrix.os }}
+          path: ~/trance-try/out
