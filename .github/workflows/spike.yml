@@ -12,7 +12,22 @@ defaults:
   run:
     shell: bash
 jobs:
+  stall:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          clang++ -std=c++17 -O2 -fobjc-arc spike/stall.mm -framework Metal -framework Foundation -o stall
+          ./stall
+          echo "== with Metal's checker"
+          MTL_DEBUG_LAYER=1 ./stall
   window:
+    if: ${{ !contains(github.event.head_commit.message, 'stall only') }}
     runs-on: macos-26
     timeout-minutes: 20
     steps:
