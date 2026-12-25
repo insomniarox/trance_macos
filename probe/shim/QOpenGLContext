@@ -1,0 +1,9 @@
+#pragma once
+// PROBE: stands in for Qt's class (see QOpenGLExtraFunctions beside it).
+#include <QByteArray>
+class QOpenGLContext {
+public:
+    static QOpenGLContext *currentContext() { static QOpenGLContext one; return &one; }
+    bool isOpenGLES() const { return true; }
+    bool hasExtension(const QByteArray &name) const;
+};

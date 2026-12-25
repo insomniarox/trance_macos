@@ -1,0 +1,64 @@
+name: Probe Metal
+# THROWAWAY: the engine through Apple's OpenGL against through Metal (ANGLE).
+on:
+  push:
+    branches: [probe/metal]
+permissions:
+  contents: read
+concurrency:
+  group: probe-metal
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  bench:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4
+        with:
+          version: 6.12.1
+          cache: true
+          setup-python: false
+      - name: ANGLE, out of Electron
+        run: |
+          curl -sSfL -o e.zip https://github.com/electron/electron/releases/download/v43.10.1/electron-v43.10.1-darwin-arm64.zip
+          echo "6f5c559b4ff713dbb87b38c28b128a2f26b824041bf1188ea8fa41f5188598ba  e.zip" | shasum -a 256 -c
+          mkdir e && ditto -x -k e.zip e
+          libs=$(dirname "$(find e -name 'libGLESv2.dylib' | head -1)"); ls -la "$libs"
+          echo "ANGLE_LIBS=$PWD/$libs" >> "$GITHUB_ENV"
+      - name: Build
+        run: |
+          cmake -S probe -B build -G Ninja -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" -DCMAKE_OSX_DEPLOYMENT_TARGET=14.4 && cmake --build build
+          clang++ -fobjc-arc probe/metal.mm -framework Metal -framework Foundation -o metal && ./metal
+          mkdir -p out/gl out/angle out/all
+      - name: Six presets, both ways
+        run: |
+          p=(); for n in hero aurora neon-tunnel ferrofluid venation sovereign-lotus; do p+=(src/presets/$n.json); done
+          echo "== Metal through ANGLE"
+          for s in "1280 720" "1920 1080" "2560 1440"; do echo "-- $s"; perl -e 'alarm 100; exec @ARGV' build/bench-angle out/angle $s 60 "${p[@]}" || echo "ended $?"; done
+          build/bench-angle out/angle 320 180 10 "${p[@]}"
+          echo "== Apple's OpenGL"
+          perl -e 'alarm 200; exec @ARGV' build/bench-gl out/gl 320 180 10 "${p[@]}" || echo "ended $?"
+      - name: Every preset through Metal
+        run: |
+          ls src/presets/*.json src/visitors/*.json | wc -l
+          time (ls src/presets/*.json src/visitors/*.json | perl -e 'alarm 500; exec @ARGV' xargs -P 3 -n 30 build/bench-angle out/all 640 360 20 > all.txt || echo "ended $?")
+          grep -c 'GL error 0 *$' all.txt; grep -vE 'GL error 0 *$|ANGLE' all.txt | head -20
+          grep middle all.txt | sed -E 's/.*first +([0-9.]+) ms, middle +([0-9.]+).*/\1 \2/' | awk '{f+=$1;m+=$2;n++}END{printf "mean first frame %.1f ms, mean frame %.2f ms over %d\n",f/n,m/n,n}'
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: metal-${{ matrix.os }}
+          path: |
+            out
+            all.txt
