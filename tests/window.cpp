@@ -1185,7 +1185,8 @@ void TranceTests::askingToStayOnIsTakenBack()
     QTRY_VERIFY(desktop.held.isEmpty());
     QDBusConnection::disconnectFromBus("fake-screensaver");
 #elif defined(Q_OS_MACOS)
-    // How many of these macOS says this process holds.
+    // How many of Trance's own macOS says this process holds; AppKit may
+    // hold others.
     const auto held = [] {
         CFDictionaryRef all = nullptr;
         if (IOPMCopyAssertionsByProcess(&all) != kIOReturnSuccess || !all)
@@ -1193,7 +1194,13 @@ void TranceTests::askingToStayOnIsTakenBack()
         const int pid = int(QCoreApplication::applicationPid());
         CFNumberRef key = CFNumberCreate(nullptr, kCFNumberIntType, &pid);
         const auto mine = static_cast<CFArrayRef>(CFDictionaryGetValue(all, key));
-        const int count = mine ? int(CFArrayGetCount(mine)) : 0;
+        int count = 0;
+        for (CFIndex i = 0; mine && i < CFArrayGetCount(mine); ++i) {
+            const auto one = static_cast<CFDictionaryRef>(CFArrayGetValueAtIndex(mine, i));
+            const auto name = static_cast<CFStringRef>(CFDictionaryGetValue(one, kIOPMAssertionNameKey));
+            if (name && CFEqual(name, CFSTR("Trance is showing music")))
+                ++count;
+        }
         CFRelease(key);
         CFRelease(all);
         return count;

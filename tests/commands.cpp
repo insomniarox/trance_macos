@@ -4,8 +4,12 @@
 // What moves the place the window listens, along with USERNAME on Windows.
 #ifdef Q_OS_MACOS
 static const char *const ListensUnder = "HOME";
+// A socket's path may take 104 bytes on macOS, and the temporary folder there
+// with Application Support in it takes more.
+static const QString ShortFolder = "/tmp/trance-XXXXXX";
 #else
 static const char *const ListensUnder = "XDG_RUNTIME_DIR";
+static const QString ShortFolder = QDir::tempPath() + "/trance-XXXXXX";
 #endif
 
 // `trance wallpaper` and `trance screensaver` show what the window is set
@@ -304,7 +308,7 @@ void TranceTests::remoteSteersTheWindow()
 // listens is the test's own, so a Trance that is open here is left alone.
 void TranceTests::cliTalksToTheWindow()
 {
-    QTemporaryDir dir;
+    QTemporaryDir dir(ShortFolder);
     const QByteArray runtime = qgetenv(ListensUnder), user = qgetenv("USERNAME");
     qputenv(ListensUnder, dir.path().toUtf8());
     qputenv("USERNAME", QFileInfo(dir.path()).fileName().toUtf8());
@@ -451,7 +455,7 @@ void TranceTests::closingWindowIsNoWindow()
 // open here is left alone.
 void TranceTests::secondStartHandsOver()
 {
-    QTemporaryDir dir;
+    QTemporaryDir dir(ShortFolder);
     const QByteArray runtime = qgetenv(ListensUnder), user = qgetenv("USERNAME");
     qputenv(ListensUnder, dir.path().toUtf8());
     qputenv("USERNAME", QFileInfo(dir.path()).fileName().toUtf8());

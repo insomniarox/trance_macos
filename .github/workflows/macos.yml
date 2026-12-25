@@ -64,6 +64,10 @@ jobs:
       # Linux: to be looked into, not forgotten.
       - name: Test
         env:
+          # The window's own drawing without OpenGL, as the tests have it on
+          # Linux: there is no graphics card here, and with every frame taking
+          # a second or more the window tests run out of time.
+          QT_QUICK_BACKEND: software
           SLOW: >-
             engineDrawsEveryPreset heldSettingsDrawAtTheirEnd engineHoldsLineWidths
             layersLayDownTheSameLightAtAnyFrameRate blurSpreadsTheSameAtAnyRateAndSize
