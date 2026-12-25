@@ -70,7 +70,11 @@ awk '/^==/ {way = $2; size = $3 "x" $4; next} / whole / {for (i = 1; i < NF; ++i
     END {for (k in s) printf "  %s: %.2f ms a frame\n", k, s[k] / n[k]}' out/speed.txt | sort | tee out/speed-summary.txt
 
 echo "== has the graphics card hung?"
-log show --start "$(cat out/start.txt)" --style compact --predicate \
-    'eventMessage CONTAINS[c] "GPU hang"' 2> /dev/null | grep -c "^20.*GPU [Hh]ang" | tee out/hangs.txt || true
+# Moments, not lines: one hang fills the log with reports. The log also has the
+# line that starts this very search.
+log show --start "$(cat out/start.txt)" --style compact --predicate 'eventMessage CONTAINS[c] "GPU hang"' \
+    > out/log.txt 2>&1 || true
+grep -v ' log\[' out/log.txt | grep -E '^20.*(GPU hang:|GPU Hang Error)' | awk '{print $2}' | cut -c1-8 | sort -u > out/hangs.txt || true
+echo "  $(grep -c . out/hangs.txt || true) times"
 rm -f trance-results.zip; zip -qr trance-results.zip out
 echo "Done. Results: $AT/trance-results.zip"
