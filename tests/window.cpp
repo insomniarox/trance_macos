@@ -275,7 +275,9 @@ void TranceTests::pictureNeverStopsAsking()
     picture->setSize(window.size());
     QSignalSpy frames(&window, &QQuickWindow::afterAnimating);
     window.show();
-    QTRY_VERIFY2_WITH_TIMEOUT(frames.count() > 20, qPrintable(QString("%1 frames").arg(frames.count())), 5000);
+    // CI's Macs stop for about a third of a second at the first use of every
+    // shader, which made these 20 frames take 13 seconds.
+    QTRY_VERIFY2_WITH_TIMEOUT(frames.count() > 20, qPrintable(QString("%1 frames").arg(frames.count())), 30000);
     delete picture;
 }
 
@@ -1023,7 +1025,7 @@ void TranceTests::overlayKeepsItsSize()
         }
         context.doneCurrent();
         QTest::qWait(20);
-        // Not every screen has shown a frame by then, which is what lays out.
+        // The rows find their places with the next frame, which may be late.
         test.layOut();
     };
     // The columns are counted in letters, so a letter must be what is drawn.

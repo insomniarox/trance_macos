@@ -24,6 +24,8 @@ constexpr int MostFlying = 3;
 // Whoever draws without ever handing over, as a render to a file does, has
 // it done after this many passes, some four frames' worth.
 constexpr int MostPasses = 64;
+// Of every card that runs macOS 15.
+constexpr int LargestPicture = 16384;
 // The buffers a shader is given: its uniforms (see shadertranslation.cpp)
 // and the vertices.
 enum { UniformBuffer, VertexBuffer };
@@ -175,11 +177,9 @@ void Shared::compile(Shader &shader) {
         return;
     MTLCompileOptions *options = [MTLCompileOptions new];
     // Fast, but for what is not a number or is infinite, which the shaders
-    // look for (the feedback pass keeps both out of the picture).
+    // look for (the feedback pass keeps both out of the picture). Exact sin,
+    // pow and the like changed no picture and took up to twice as long.
     options.mathMode = MTLMathModeRelaxed;
-    const QByteArray way = qgetenv("EXPERIMENT_MATH");
-    options.mathMode = way.startsWith("safe") ? MTLMathModeSafe : way.startsWith("quick") ? MTLMathModeFast : MTLMathModeRelaxed;
-    options.mathFloatingPointFunctions = way.endsWith("exact") ? MTLMathFloatingPointFunctionsPrecise : MTLMathFloatingPointFunctionsFast;
     NSError *error = nil;
     id<MTLLibrary> library = [device newLibraryWithSource:@(shader.made.text.constData()) options:options error:&error];
     shader.function = [library newFunctionWithName:@"shader"];
@@ -689,6 +689,10 @@ void MetalFunctions::glTexImage2D(GLenum, GLint, GLint kept, GLsizei width, GLsi
     @autoreleasepool {
         Drawing &now = Drawing::now();
         Texture &texture = now.textures[now.bound[now.unit]];
+        // One too large OpenGL doesn't make, and goes on. Metal ends the program.
+        texture.pixels = nil;
+        if (std::max(width, height) > LargestPicture)
+            return;
         const MTLPixelFormat format = kept == GL_RGBA16F ? MTLPixelFormatRGBA16Float
                                       : kept == GL_R8    ? MTLPixelFormatR8Unorm
                                                          : MTLPixelFormatRGBA8Unorm;
@@ -901,7 +905,7 @@ void MetalFunctions::glGetIntegerv(GLenum what, GLint *value) {
     if (what == GL_FRAMEBUFFER_BINDING)
         *value = GLint(Drawing::now().drawTo);
     else if (what == GL_MAX_TEXTURE_SIZE)
-        *value = 16384; // of every card that runs macOS 15
+        *value = LargestPicture;
 }
 
 // ----------------------------------------------------------------- contexts

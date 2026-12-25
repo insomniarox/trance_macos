@@ -23,6 +23,7 @@ static inline float mod(float a, float b) { return a - b * floor(a / b); }
 static inline vec2 mod(vec2 a, float b) { return a - b * floor(a / b); }
 static inline vec3 mod(vec3 a, float b) { return a - b * floor(a / b); }
 #define discard discard_fragment()
+template <typename... Each> static inline array<float, sizeof...(Each)> list(Each... each) { return {float(each)...}; }
 )";
 
 struct Type {
@@ -42,6 +43,7 @@ MetalShader MetalShader::fromGlsl(const QByteArray &glsl, bool vertex) {
         "(?:layout\\s*\\(\\s*location\\s*=\\s*(\\d+)\\s*\\)\\s*)?\\b(uniform|in|out)\\s+(\\w+)\\s+([^;(){}]+);");
     static const QRegularExpression one("^(\\w+)(?:\\s*\\[\\s*(\\d+)\\s*\\])?$");
     static const QRegularExpression written("\\b(?:in)?out\\s+(\\w+)\\s+(\\w+)");
+    static const QRegularExpression lists("\\bfloat\\s*\\[\\s*\\d+\\s*\\]\\s*\\(");
     static const QRegularExpression entry("\\bvoid\\s+main\\s*\\(\\s*\\)");
 
     MetalShader made;
@@ -93,7 +95,7 @@ MetalShader MetalShader::fromGlsl(const QByteArray &glsl, bool vertex) {
         }
     }
     made.uniformBytes = (at + widest - 1) / widest * widest;
-    body.remove(declarations).replace(written, "thread \\1 &\\2").replace(entry, "void run_main()");
+    body.remove(declarations).replace(written, "thread \\1 &\\2").replace(lists, "list(").replace(entry, "void run_main()");
 
     QString text = QString::fromLatin1(Prelude) + "struct Uniforms {\n" + uniforms + "};\nstruct In {\n" +
                    (vertex ? "" : "  float4 at [[position]];\n") + inputs + "};\n";

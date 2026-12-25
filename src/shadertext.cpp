@@ -317,8 +317,9 @@ void main() {
   // happening, so a slow fade stalls and leaves a stain. So the value is
   // rounded here, up or down at random in proportion to how near it is,
   // which on average keeps all of it. It is written a quarter of a step up,
-  // which every card stores as the step itself: neither 1 / 255 nor every
-  // card's exp2 is exact, and one that falls short would lose a whole step.
+  // which every card stores as the step itself: 8 bits don't hold the step
+  // exactly, and Apple's exp2 comes out a hair under a power of two, so a
+  // card that drops the rest dropped a whole step from every frame.
   vec3 quantum = u_wide > 0.5 ? exp2(floor(log2(max(c, vec3(6.103515625e-05)))) - 10.0) : vec3(1.0 / 255.0);
   c = floor(c / quantum + f_hash(gl_FragCoord.xy + u_seed * vec2(113.0, 59.0))) * quantum;
   c += 0.25 * quantum;
