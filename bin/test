@@ -3,6 +3,8 @@ set -eu
 
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 cmake -S "$ROOT" -B "$ROOT/build"
-cmake --build "$ROOT/build" --target trance_tests -j"$(nproc)"
+cmake --build "$ROOT/build" --target trance_tests -j"$(nproc 2>/dev/null || sysctl -n hw.ncpu)"
 cd "$ROOT/build/tests"
-QT_QPA_PLATFORM=offscreen ./trance_tests "$@"
+# macOS draws nothing on Qt's stand-in for a display.
+[ "$(uname)" = Darwin ] || export QT_QPA_PLATFORM=offscreen
+./trance_tests "$@"

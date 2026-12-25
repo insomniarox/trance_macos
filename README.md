@@ -2,6 +2,12 @@
   <a href="https://trance.eoschaos.com"><img src="docs/banner.svg" alt="Trance" width="800"></a>
 </p>
 
+> **Trance for macOS, in the making.** This is an app of its own, made from
+> [Trance](https://github.com/insomniarox/trance) for Linux and Windows. It
+> takes that app's updates and sends nothing back. It needs macOS 15 or newer
+> on Apple silicon, and it can't listen to music yet. What follows is Trance's
+> own README.
+
 A music visualizer for Linux and Windows 11. It listens to whatever your
 speakers play and draws it: feedback tunnels, flow fields, wireframe
 landscapes and particle storms, or plain analyzers when that's all you want.

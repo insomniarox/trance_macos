@@ -1,6 +1,17 @@
 // The desktop modes, the remote, the command line and render.
 #include "tests.h"
 
+// What moves the place the window listens, along with USERNAME on Windows.
+#ifdef Q_OS_MACOS
+static const char *const ListensUnder = "HOME";
+// A socket's path may take 104 bytes on macOS, and the temporary folder there
+// with Application Support in it takes more.
+static const QString ShortFolder = "/tmp/trance-XXXXXX";
+#else
+static const char *const ListensUnder = "XDG_RUNTIME_DIR";
+static const QString ShortFolder = QDir::tempPath() + "/trance-XXXXXX";
+#endif
+
 // `trance wallpaper` and `trance screensaver` show what the window is set
 // to, and change nothing of it: they run on a copy of its folder.
 void TranceTests::desktopRunsOnACopy()
@@ -297,9 +308,9 @@ void TranceTests::remoteSteersTheWindow()
 // listens is the test's own, so a Trance that is open here is left alone.
 void TranceTests::cliTalksToTheWindow()
 {
-    QTemporaryDir dir;
-    const QByteArray runtime = qgetenv("XDG_RUNTIME_DIR"), user = qgetenv("USERNAME");
-    qputenv("XDG_RUNTIME_DIR", dir.path().toUtf8());
+    QTemporaryDir dir(ShortFolder);
+    const QByteArray runtime = qgetenv(ListensUnder), user = qgetenv("USERNAME");
+    qputenv(ListensUnder, dir.path().toUtf8());
     qputenv("USERNAME", QFileInfo(dir.path()).fileName().toUtf8());
     QVERIFY(remote::defaultName().contains(QFileInfo(dir.path()).fileName()));
     // The command waits for its answer, so it runs on a thread of its
@@ -400,7 +411,7 @@ void TranceTests::cliTalksToTheWindow()
     }
 
     QCoreApplication::setApplicationVersion(QString());
-    qputenv("XDG_RUNTIME_DIR", runtime);
+    qputenv(ListensUnder, runtime);
     qputenv("USERNAME", user);
 }
 
@@ -444,9 +455,9 @@ void TranceTests::closingWindowIsNoWindow()
 // open here is left alone.
 void TranceTests::secondStartHandsOver()
 {
-    QTemporaryDir dir;
-    const QByteArray runtime = qgetenv("XDG_RUNTIME_DIR"), user = qgetenv("USERNAME");
-    qputenv("XDG_RUNTIME_DIR", dir.path().toUtf8());
+    QTemporaryDir dir(ShortFolder);
+    const QByteArray runtime = qgetenv(ListensUnder), user = qgetenv("USERNAME");
+    qputenv(ListensUnder, dir.path().toUtf8());
     qputenv("USERNAME", QFileInfo(dir.path()).fileName().toUtf8());
     // The start waits for its answer, so it runs on a thread of its own
     // while this one answers; -1 is no window answering.
@@ -514,7 +525,7 @@ void TranceTests::secondStartHandsOver()
     QCOMPARE(app.editor().name(), QString("Whitecaps"));
     app.editor().revert();
 
-    qputenv("XDG_RUNTIME_DIR", runtime);
+    qputenv(ListensUnder, runtime);
     qputenv("USERNAME", user);
 }
 

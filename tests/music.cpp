@@ -506,7 +506,7 @@ void TranceTests::windowsShareTheAnalysis()
 
 void TranceTests::captureListsWhatThereIsToHear()
 {
-#ifdef Q_OS_UNIX
+#ifdef Q_OS_LINUX
     const QByteArray dump = QByteArray(
         "[ { 'id': 80, 'type': 'PipeWire:Interface:Node', 'info': { 'state': 'running', 'props': { 'media.class': "
         "'Stream/Output/Audio', 'application.name': 'Spotify', 'node.name': 'spotify', 'object.serial': 292 } } "
@@ -545,7 +545,7 @@ void TranceTests::captureListsWhatThereIsToHear()
 // most with nothing plugged in, all named after the chipset.
 void TranceTests::captureLeavesOutWhatIsNotPluggedIn()
 {
-#ifdef Q_OS_UNIX
+#ifdef Q_OS_LINUX
     const auto node = [](int id, const char *mediaClass, const char *name, const char *description, int socket) {
         return QString("{ 'id': %1, 'type': 'PipeWire:Interface:Node', 'info': { 'props': { 'media.class': '%2', "
                        "'node.name': '%3', 'node.description': 'Alder Lake Audio Controller %4', 'device.id': 48, "
@@ -627,6 +627,9 @@ void TranceTests::captureLeavesOutWhatIsNotPluggedIn()
 // tests/pipewire-sandbox gives.
 void TranceTests::captureStartsAndStops()
 {
+#ifdef Q_OS_MACOS
+    QSKIP("Trance can't listen on macOS yet");
+#endif
 #ifndef Q_OS_WIN
     if (!qEnvironmentVariableIsSet("TRANCE_TEST_HEARS"))
         QSKIP("Needs PipeWire: run it in tests/pipewire-sandbox with TRANCE_TEST_HEARS set");

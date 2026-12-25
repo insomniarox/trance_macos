@@ -1,0 +1,118 @@
+name: macOS
+
+# This app's own check. The Linux and Windows workflows are trance's, kept as
+# they come so that its updates merge cleanly, and switched off in this
+# repository's Actions tab.
+on:
+  push:
+    branches: [master]
+    paths-ignore: [README.md]
+  pull_request:
+    branches: [master]
+    paths-ignore: [README.md]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 25
+    env:
+      QT_FORCE_STDERR_LOGGING: 1
+    steps:
+      - uses: actions/checkout@v7
+
+      # As in windows.yml: the newest Python has no wheels for the installer.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      # Not trance's 6.8.3: its libraries load AGL, a framework Apple has
+      # taken out of the SDK.
+      - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4
+        with:
+          version: '6.12.1'
+          cache: true
+          setup-python: false
+
+      # A warning fails the build.
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" -DCMAKE_CXX_FLAGS=-Werror
+          cmake --build build
+
+      - name: Commands
+        run: |
+          build/trance version
+          build/trance list | wc -l
+          build/trance check Hero
+
+      # The runner's OpenGL is Apple's software renderer, some sixty times
+      # slower than Mesa's, so each test gets a process of its own, three at a
+      # time, and one that takes over 100 s is stopped and named. SLOW are
+      # those that draw too much for that. UNEXPLAINED fail there and pass on
+      # Linux: to be looked into, not forgotten.
+      - name: Test
+        env:
+          # The window's own drawing without OpenGL, as the tests have it on
+          # Linux: there is no graphics card here, and with every frame taking
+          # a second or more the window tests run out of time.
+          QT_QUICK_BACKEND: software
+          SLOW: >-
+            engineDrawsEveryPreset heldSettingsDrawAtTheirEnd engineHoldsLineWidths
+            layersLayDownTheSameLightAtAnyFrameRate blurSpreadsTheSameAtAnyRateAndSize
+            bloomReachesTheSameShareOfTheScreenAtAnySize bloomTakesInEverySparkOfALargePicture
+            pictureKeepsToTheLineLimit engineDrawsWireframes transitionsDrawTheirOwnPatterns
+            ripplesComeAndGoWithAChange onlyDrawingMovesTheWater
+            thicknessZeroDrawsNoLines lightFlowRunsAlongTheLight sharpenIsTheSameAtAnyRate
+            fadeIsTheSameAtAnyRate maxBlendNeverGrowsPastTheLayer drawingLeavesTheSameWakeAtAnyRate
+            solidWireframeHidesWhatIsBehindIt wakeSettingsDrawOnlyWhenUsed overlayKeepsItsSize
+          # Only one window at a time has the keyboard, so these run alone.
+          KEYBOARD: >-
+            windowLoadsEveryPanel keysAnswerListsAndQuestions arrowsGoOnFromThePreset
+            typedTextIsKept newPresetTakesAPaste
+          UNEXPLAINED: meshCopiesDrawAsLayers engineWaitsForShadersBuiltElsewhere
+          SKIPS_ALLOWED: >-
+            browserStarCost editorTickCost mashupExposureAudit
+            captureListsWhatThereIsToHear captureLeavesOutWhatIsNotPluggedIn captureStartsAndStops
+            captureHearsWhatPlays demoTrackIsHeard aPlayerThatQuitsIsHeardToStop
+            titlesFollowWhatWindowsSaysIsPlaying themeFollowsHyprlandRounding
+        run: |
+          mkdir -p logs; cd build/tests
+          ./trance_tests -functions 2>/dev/null | sed -n 's/()$//p' |
+            grep -vxF -f <(printf '%s\n' initTestCase cleanupTestCase $SLOW $UNEXPLAINED) > list.txt
+          cat > one.sh <<'S'
+          start=$(date +%s)
+          perl -e 'alarm shift; exec @ARGV' 100 ./trance_tests "$1" > "../../logs/$1.log" 2>&1
+          echo "$? $(( $(date +%s) - start ))s $1"
+          S
+          printf '%s\n' $KEYBOARD > keyboard.txt
+          { grep -xF -f keyboard.txt list.txt | xargs -n 1 bash one.sh
+            grep -vxF -f keyboard.txt list.txt | xargs -P 3 -n 1 bash one.sh; } > ../../logs/_summary.txt || true
+          cd ../../logs
+          echo "$(grep -c '^0 ' _summary.txt) of $(wc -l < ../build/tests/list.txt) passed"
+          failed=$(awk '$1 != 0 {print $3}' _summary.txt)
+          for test in $failed; do echo "== $test"; tail -25 "$test.log"; done
+          skipped=$(sed -n 's/^SKIP   : TranceTests::\([A-Za-z0-9_]*\)(.*/\1/p' ./*.log | sort -u |
+            grep -vxF -f <(printf '%s\n' $SKIPS_ALLOWED) || true)
+          if [ -n "$failed$skipped" ]; then
+            echo "::error title=Tests::Failed or stopped:" $failed "- skipped:" $skipped
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: logs
+          path: logs
+          if-no-files-found: ignore

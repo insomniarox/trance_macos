@@ -10,6 +10,7 @@
 
 #include "audiocapture.h"
 #include "editor.h"
+#include "folders.h"
 #include "settings.h"
 #include "show.h"
 
@@ -19,6 +20,11 @@ QString defaultName() {
 #ifdef Q_OS_WIN
     // Pipes are named for the whole machine, so the user's name goes in.
     return "trance-" + qEnvironmentVariable("USERNAME", "user");
+#elif defined(Q_OS_MACOS)
+    // Beside the settings: there is no folder that goes at logout. The
+    // window's lock goes here too, before anything else has made the folder.
+    QDir().mkpath(configFolder());
+    return configFolder() + "/trance.sock";
 #else
     // The directory only its user can get into, and which goes at logout.
     return QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation) + "/trance.sock";

@@ -24,7 +24,7 @@ Rectangle {
         ] },
         { title: qsTr("Editing"), keys: [
             [["E"], qsTr("Edit this preset")],
-            [["Ctrl", "Tab"], qsTr("Next part of the editor")],
+            [[Ui.mac ? "⌃" : "Ctrl", "Tab"], qsTr("Next part of the editor")],
             [["Ctrl", "S"], qsTr("Save the preset")],
             [["Ctrl", "Shift", "S"], qsTr("Save a copy under a new name")],
             [["Ctrl", "N"], qsTr("New preset")],
@@ -137,7 +137,8 @@ Rectangle {
                                             Label {
                                                 id: cap
                                                 anchors.centerIn: parent
-                                                text: parent.modelData
+                                                // Qt reads Ctrl as Command on a Mac.
+                                                text: Ui.mac && parent.modelData === "Ctrl" ? "⌘" : parent.modelData
                                                 font.family: Ui.mono
                                                 font.pixelSize: Ui.tiny
                                                 color: Ui.text

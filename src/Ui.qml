@@ -47,8 +47,10 @@ QtObject {
     readonly property int control: 30   // the height of a field, list or button
     readonly property int row: 44       // the least height of a line of settings
     readonly property int pad: 16       // from a panel's edge to what is in it
-    // Windows has no font that answers to "monospace".
-    readonly property string mono: Qt.platform.os === "windows" ? "Consolas" : "monospace"
+    // Qt's name for macOS.
+    readonly property bool mac: Qt.platform.os === "osx"
+    // Windows and macOS have no font that answers to "monospace".
+    readonly property string mono: Qt.platform.os === "windows" ? "Consolas" : mac ? "Menlo" : "monospace"
 
     // "1 layer", "3 layers": many has a %1 for the count.
     function count(n, one, many) { return n === 1 ? one : many.arg(n) }
