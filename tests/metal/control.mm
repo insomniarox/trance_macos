@@ -2,6 +2,7 @@
 // there, and says when Metal reports an error: does the card hang by itself?
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
+#include <algorithm>
 #include <atomic>
 #include <unistd.h>
 
