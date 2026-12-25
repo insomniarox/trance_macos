@@ -40,6 +40,17 @@ enum class Order { Wait, NoWait, Finish };
 Order order = Order::Wait;
 std::atomic<int> checked{0}, stale{0}, torn{0}, overrun{0}, resized{0}, gpuErrors{0};
 
+// Where a frame's time went, in ms: the drawing thread's own.
+struct Times {
+    double sync = 0, sound = 0, engine = 0, flush = 0, wait = 0, frame = 0, since = 0;
+} now;
+std::vector<Times> all;
+double take(QElapsedTimer &clock) {
+    const double ms = clock.nsecsElapsed() / 1e6;
+    clock.start();
+    return ms;
+}
+
 struct Content {
     virtual ~Content() = default;
     virtual void draw(unsigned fbo, int width, int height, uint32_t number) = 0;
@@ -103,46 +114,67 @@ struct Shown : Content {
     Analyzer analyzer;
     std::vector<float> chunk = std::vector<float>(1600);
     int frame = 0, at = 0, waited = 0;
+    std::vector<CompiledPreset> presets; // the app compiles them on the window's thread
     QElapsedTimer sinceFrame, sinceChange;
     std::vector<double> between, engineMs, betweenAtChange, engineAtChange;
 
-    Shown(QStringList paths, int limit, QOffscreenSurface *surface) : paths(paths), limit(limit), surface(surface) {}
+    Shown(QStringList paths, int limit, QOffscreenSurface *surface) : paths(paths), limit(limit), surface(surface) {
+        for (const QString &path : this->paths)
+            presets.push_back(load(path));
+    }
     ~Shown() override {
         if (!limit) {
             printf("  between frames %s; at a change %s\n", qPrintable(percentiles(between)), qPrintable(percentiles(betweenAtChange)));
             printf("  in the engine  %s; at a change %s\n", qPrintable(percentiles(engineMs)), qPrintable(percentiles(engineAtChange)));
+            std::sort(all.begin(), all.end(), [](const Times &a, const Times &b) { return a.frame > b.frame; });
+            for (size_t i = 0; i < std::min<size_t>(all.size(), 6); ++i) {
+                const Times &t = all[i];
+                printf("  slow: %.0f ms, %.0f ms after a change: sync %.1f, sound %.1f, engine %.1f, flush %.1f, wait %.1f, rest %.1f\n", t.frame, t.since,
+                       t.sync, t.sound, t.engine, t.flush, t.wait, t.frame - t.sync - t.sound - t.engine - t.flush - t.wait);
+            }
             printf("  %d changes, %d frames waited for shaders, GL error %#x %s\n", at, waited, GL::glGetError(), qPrintable(engine.error()));
         }
     }
     void draw(unsigned fbo, int width, int height, uint32_t) override {
+        // What has been noted since the last time here, with this frame's
+        // sync, which has just been.
+        now.frame = sinceFrame.isValid() ? sinceFrame.nsecsElapsed() / 1e6 : 0;
+        if (frame > 30)
+            all.push_back(now);
+        now = {};
         if (!frame) {
             if (surface) {
                 worker = std::make_unique<ShaderWorker>(surface);
                 printf("  shader worker %s\n", worker->usable() ? "usable" : "NOT usable");
                 engine.setProgramBuilder(worker.get());
             }
-            engine.setPreset(load(paths[0]), 0);
+            engine.setPreset(presets[0], 0);
             sinceChange.start();
         } else if (!limit && sinceChange.elapsed() > 2000) {
-            engine.setPreset(load(paths[++at % paths.size()]), 0.8);
+            engine.setPreset(presets[size_t(++at % paths.size())], 0.8);
             sinceChange.start();
         }
+        QElapsedTimer part;
+        part.start();
         for (int j = 0; j < 800; ++j) { // as probe/bench.cpp has it
             const double t = (frame * 800 + j) / 48000.0, beat = std::fmod(t, .5);
             chunk[j * 2] = chunk[j * 2 + 1] = float(.6 * std::exp(-beat * 12) * std::sin(t * 6.2832 * 55) + .15 * std::sin(t * 6.2832 * 440) + .05 * std::sin(t * 6.2832 * 5000));
         }
         analyzer.push(chunk.data(), 800);
         const AudioFrame heard = analyzer.analyze(1.0 / 60);
+        now.sound = part.nsecsElapsed() / 1e6;
         const bool change = sinceChange.elapsed() < 1000;
         if (frame > 30)
             (change ? betweenAtChange : between).push_back(sinceFrame.nsecsElapsed() / 1e6);
         sinceFrame.start();
+        now.since = sinceChange.elapsed();
         waited += engine.building();
         QElapsedTimer clock;
         clock.start();
         engine.render(heard, 1.0 / 60, fbo, width, height);
         if (frame > 30)
             (change ? engineAtChange : engineMs).push_back(clock.nsecsElapsed() / 1e6);
+        now.engine = clock.nsecsElapsed() / 1e6;
         ++frame;
     }
 };
@@ -176,6 +208,8 @@ public:
 
     // With the window's thread paused.
     void sync(const QSize &size, const QRectF &rect) {
+        QElapsedTimer clock;
+        clock.start();
         m_context.makeCurrent(nullptr);
         QList<QSGTexture *> old;
         if (size != m_size) {
@@ -199,6 +233,7 @@ public:
         setRect(rect);
         markDirty(DirtyMaterial);
         m_due = true;
+        now.sync = clock.nsecsElapsed() / 1e6;
     }
 
 private:
@@ -218,13 +253,17 @@ private:
             GL::glFinish();
             return;
         }
+        QElapsedTimer clock;
+        clock.start();
         if (!angle::signalWhenDrawn(m_event, m_number))
             qFatal("no signal");
+        now.flush = take(clock);
         if (order == Order::NoWait)
             return;
         m_window->beginExternalCommands();
         [commands() encodeWaitForEvent:m_event value:m_number];
         m_window->endExternalCommands();
+        now.wait = take(clock);
     }
     // In Qt's own frame, after it has drawn: what did it have to read?
     void read() {

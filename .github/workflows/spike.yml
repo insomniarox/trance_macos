@@ -38,19 +38,14 @@ jobs:
           mkdir -p out
           run() { echo "== $*"; perl -e 'alarm 60; exec @ARGV' "$@" 2>&1 || echo "  ENDED $?"; }
           {
-            run build/spike check nowait 60 6
-            run build/spike check wait 60 6
-            run build/spike check finish 60 6
-            run build/spike check nowait 600 6
-            run build/spike check wait 600 6
-            run env SPIKE_RESIZE=1 build/spike check wait 60 8
-            run env MTL_DEBUG_LAYER=1 SPIKE_RESIZE=1 build/spike check wait 60 5
+            for w in 2000 8000; do for how in nowait wait finish; do run build/spike check $how $w 8; done; done
+            run env SPIKE_RESIZE=1 build/spike check wait 2000 8
             p=(); for n in hero aurora neon-tunnel ferrofluid venation sovereign-lotus; do p+=(src/presets/$n.json); done
-            run build/spike show spot 18 "${p[@]}"
-            run build/spike show worker 18 "${p[@]}"
-            run env SPIKE_SIZE=1920x1080 build/spike show worker 18 "${p[@]}"
+            for i in 1 2; do
+              run env SPIKE_NOPOLL=1 build/spike show worker 16 "${p[@]}"
+              run build/spike show worker 16 "${p[@]}"
+            done
             run env MTL_DEBUG_LAYER=1 build/spike show worker 8 "${p[@]}"
-            for f in "${p[@]}"; do run env SPIKE_SIZE=640x360 build/spike grab "out/$(basename "$f" .json).png" 20 "$f"; done
           } | tee out/results.txt
           grep -q 'ENDED' <(sed '/nowait/,/^==/d' out/results.txt) && echo "::warning::something ended badly" || true
       - uses: actions/upload-artifact@v7

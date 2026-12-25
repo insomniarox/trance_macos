@@ -2,6 +2,7 @@
 
 #include <QList>
 #include <QOpenGLContext>
+#include <QThread>
 #include <dlfcn.h>
 
 namespace {
@@ -46,6 +47,12 @@ void *angleFunction(const char *name) {
     void *f = dlsym(gles, name);
     return f ? f : fn<void *>(name);
 }
+
+bool angleAsksFirst() {
+    static const bool asks = !qEnvironmentVariableIsSet("SPIKE_NOPOLL");
+    return asks;
+}
+void angleNaps() { QThread::usleep(500); }
 
 AngleContext *AngleContext::currentContext() { return current; }
 

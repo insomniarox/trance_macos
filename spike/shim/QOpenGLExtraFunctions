@@ -7,6 +7,8 @@
 #include <GL/glext.h>
 #endif
 void *angleFunction(const char *name);
+bool angleAsksFirst();
+void angleNaps();
 class AngleFunctions {
 public:
     void initializeOpenGLFunctions() {}
@@ -14,6 +16,17 @@ public:
     template <class... A> static auto name(A... a) { \
         static const auto f = reinterpret_cast<decltype(&::name)>(angleFunction(#name)); \
         return f(a...); \
+    }
+// Asking how a build went waits for it, and ANGLE keeps every context that
+// shares with this one waiting too. So first it is asked whether the build
+// is done, which it says at once (GL_KHR_parallel_shader_compile).
+#define ANGLE_FN_WAITS(name, status) \
+    static void name(GLuint of, GLenum what, GLint *answer) { \
+        static const auto f = reinterpret_cast<decltype(&::name)>(angleFunction(#name)); \
+        if (what == status && angleAsksFirst()) \
+            for (GLint done = 0; f(of, 0x91B1, &done), !done;) \
+                angleNaps(); \
+        f(of, what, answer); \
     }
     ANGLE_FN(glActiveTexture)
     ANGLE_FN(glAttachShader)
@@ -55,9 +68,9 @@ public:
     ANGLE_FN(glGetError)
     ANGLE_FN(glGetIntegerv)
     ANGLE_FN(glGetProgramInfoLog)
-    ANGLE_FN(glGetProgramiv)
+    ANGLE_FN_WAITS(glGetProgramiv, GL_LINK_STATUS)
     ANGLE_FN(glGetShaderInfoLog)
-    ANGLE_FN(glGetShaderiv)
+    ANGLE_FN_WAITS(glGetShaderiv, GL_COMPILE_STATUS)
     ANGLE_FN(glGetString)
     ANGLE_FN(glGetUniformLocation)
     ANGLE_FN(glLinkProgram)
@@ -74,6 +87,7 @@ public:
     ANGLE_FN(glVertexAttribPointer)
     ANGLE_FN(glViewport)
 #undef ANGLE_FN
+#undef ANGLE_FN_WAITS
 };
 // Qt's own classes of these names are in QtGui, so these have others. Both
 // here: shaderworker.h names the context after including only this.
