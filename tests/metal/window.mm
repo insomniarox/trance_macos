@@ -262,6 +262,7 @@ int main(int argc, char **argv) {
         QObject::connect(&waiting, &QTimer::timeout, item, [&, frames] {
             if (drawn < frames && clock.elapsed() < 30000)
                 return;
+            waiting.stop(); // quitting closes the window, which then can't be grabbed
             const QImage image = window->grabWindow().convertToFormat(QImage::Format_RGB32);
             printf("  %d frames, %d x %d\n", drawn.load(), image.width(), image.height());
             bad = drawn != frames || !image.save(arguments.value(2));
