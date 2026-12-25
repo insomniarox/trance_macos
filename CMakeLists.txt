@@ -120,7 +120,19 @@ if(WIN32)
 elseif(APPLE)
     target_sources(trance_core PRIVATE src/audiocapture_macos.cpp src/awake_macos.cpp src/nowplaying_macos.cpp)
     target_link_libraries(trance_core PUBLIC "-framework CoreFoundation" "-framework IOKit")
-    # Apple marks every OpenGL call as deprecated, a warning a line.
+    # The engine draws through ANGLE, by files named as Qt's OpenGL headers,
+    # which have to be found before those (see src/angle/angle.h).
+    enable_language(OBJCXX)
+    include(cmake/angle.cmake)
+    target_include_directories(trance_core BEFORE PUBLIC src/angle)
+    target_sources(trance_core PRIVATE
+        src/angle/angle.cpp src/angle/angle.h src/angle/angleitem.mm src/angle/angleitem.h)
+    set_source_files_properties(src/angle/angleitem.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
+    set_source_files_properties(src/angle/angle.cpp PROPERTIES
+        COMPILE_DEFINITIONS TRANCE_ANGLE_LIBRARIES="${TRANCE_ANGLE_LIBRARIES}")
+    target_link_libraries(trance_core PUBLIC "-framework Metal" "-framework Foundation")
+    # Apple's own OpenGL header, for the types and names, marks every call as
+    # deprecated, a warning a line.
     target_compile_definitions(trance_core PUBLIC GL_SILENCE_DEPRECATION)
 else()
     target_sources(trance_core PRIVATE

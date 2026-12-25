@@ -39,7 +39,11 @@ static QSurfaceFormat drawWithOpenGL()
     format.setProfile(QSurfaceFormat::CoreProfile);
     format.setAlphaBufferSize(8);
     QSurfaceFormat::setDefaultFormat(format);
+#ifdef Q_OS_MACOS
+    QQuickWindow::setGraphicsApi(QSGRendererInterface::Metal);
+#else
     QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
+#endif
     return format;
 }
 

@@ -1057,6 +1057,7 @@ void TranceTests::engineWaitsForShadersBuiltElsewhere()
     QVERIFY(context.makeCurrent(&surface));
     struct Slow : ProgramBuilder, QOpenGLExtraFunctions {
         struct Asked { int id; QString warp, composite; };
+        const bool es = QOpenGLContext::currentContext()->isOpenGLES();
         QList<Asked> asked;
         QList<int> ready;
         void request(int id, const QString &warp, const QString &composite) override { asked.append({id, warp, composite}); }
@@ -1068,8 +1069,8 @@ void TranceTests::engineWaitsForShadersBuiltElsewhere()
                 if (job.id != id)
                     continue;
                 result->id = id;
-                result->warp = Engine::buildProgram(this, false, Engine::screenVertexShader(), job.warp, &result->error);
-                result->composite = Engine::buildProgram(this, false, Engine::screenVertexShader(), job.composite, &result->error);
+                result->warp = Engine::buildProgram(this, es, Engine::screenVertexShader(), job.warp, &result->error);
+                result->composite = Engine::buildProgram(this, es, Engine::screenVertexShader(), job.composite, &result->error);
             }
             return true;
         }
