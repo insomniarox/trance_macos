@@ -98,6 +98,23 @@ jobs:
             exit 1
           fi
 
+      # TEMPORARY: does arrowsGoOnFromThePreset fail now and then with either engine?
+      - uses: actions/checkout@v7
+        if: always()
+        with:
+          ref: angle-engine
+          path: angle-engine
+      - name: One test, again and again
+        if: always()
+        run: |
+          cmake -S angle-engine -B angle-build -G Ninja -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" > /dev/null
+          cmake --build angle-build > /dev/null
+          mkdir -p logs/again
+          for i in $(seq 25); do for way in build angle-build; do
+            (cd $way/tests; perl -e 'alarm 30; exec @ARGV' ./trance_tests arrowsGoOnFromThePreset) > logs/again/$way-$i.log 2>&1
+            echo "$way $? $(grep -a '^FAIL' logs/again/$way-$i.log | cut -c1-200)"
+          done; done | sort | uniq -c | tee logs/again/_summary.txt
+
       - uses: actions/upload-artifact@v7
         if: always()
         with:
