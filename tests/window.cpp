@@ -95,6 +95,9 @@ struct TestWindow {
         if (!engine->rootObjects().isEmpty())
             window = qobject_cast<QQuickWindow *>(engine->rootObjects().first());
     }
+    // What has just been made gets its place with the next frame, and until
+    // then a menu's entries lie on top of each other. This has one now.
+    void layOut() { window->grabWindow(); }
     // A QML expression in the window's scope, where win and the rest of
     // Main.qml's ids are known.
     QVariant evaluate(const QString &script, QString *error = nullptr)
@@ -634,6 +637,7 @@ void TranceTests::listMenuKeepsThePreset()
     QSignalSpy picked(&test.app->editor(), &Editor::nameChanged);
     click(name, Qt::RightButton);
     QTRY_VERIFY(saying(root, "New list…"));
+    test.layOut();
     click("Late night", Qt::LeftButton);
     QTRY_VERIFY(catalog.rotation().contains("Late night", name));
     QVERIFY2(picked.isEmpty(), qPrintable("It showed " + test.app->editor().name()));
@@ -829,6 +833,7 @@ void TranceTests::longMenuFitsTheWindow()
     open.evaluate();
     QVERIFY2(!open.hasError(), qPrintable(open.error().toString()));
     QTRY_VERIFY(menu->property("opened").toBool());
+    test.layOut();
     const double top = menu->property("y").toDouble(), high = menu->property("height").toDouble();
     QVERIFY2(top >= 0 && top + high <= test.window->height() && high > 100,
              qPrintable(QString("from %1, %2 high").arg(top).arg(high)));

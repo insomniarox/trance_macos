@@ -76,7 +76,11 @@ jobs:
             ripplesComeAndGoWithAChange onlyDrawingMovesTheWater
             thicknessZeroDrawsNoLines lightFlowRunsAlongTheLight sharpenIsTheSameAtAnyRate
             fadeIsTheSameAtAnyRate maxBlendNeverGrowsPastTheLayer drawingLeavesTheSameWakeAtAnyRate
-            solidWireframeHidesWhatIsBehindIt wakeSettingsDrawOnlyWhenUsed
+            solidWireframeHidesWhatIsBehindIt wakeSettingsDrawOnlyWhenUsed overlayKeepsItsSize
+          # Only one window at a time has the keyboard, so these run alone.
+          KEYBOARD: >-
+            windowLoadsEveryPanel keysAnswerListsAndQuestions arrowsGoOnFromThePreset
+            typedTextIsKept newPresetTakesAPaste
           UNEXPLAINED: meshCopiesDrawAsLayers engineWaitsForShadersBuiltElsewhere
           SKIPS_ALLOWED: >-
             browserStarCost editorTickCost mashupExposureAudit
@@ -92,7 +96,9 @@ jobs:
           perl -e 'alarm shift; exec @ARGV' 100 ./trance_tests "$1" > "../../logs/$1.log" 2>&1
           echo "$? $(( $(date +%s) - start ))s $1"
           S
-          xargs -P 3 -n 1 bash one.sh < list.txt > ../../logs/_summary.txt || true
+          printf '%s\n' $KEYBOARD > keyboard.txt
+          { grep -xF -f keyboard.txt list.txt | xargs -n 1 bash one.sh
+            grep -vxF -f keyboard.txt list.txt | xargs -P 3 -n 1 bash one.sh; } > ../../logs/_summary.txt || true
           cd ../../logs
           echo "$(grep -c '^0 ' _summary.txt) of $(wc -l < ../build/tests/list.txt) passed"
           failed=$(awk '$1 != 0 {print $3}' _summary.txt)
