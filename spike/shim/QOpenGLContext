@@ -1,0 +1,29 @@
+#pragma once
+// Stands in for Qt's class, so that the engine and the shader worker,
+// unchanged, have ANGLE's contexts. The surface a context is made current on
+// is its own: nothing is drawn to it.
+#include <QByteArray>
+#include <QOpenGLExtraFunctions>
+#include <QSurfaceFormat>
+class QThread;
+class AngleContext {
+public:
+    ~AngleContext();
+    static AngleContext *currentContext();
+    QSurfaceFormat format() const { return {}; }
+    void setFormat(const QSurfaceFormat &) {}
+    void setShareContext(AngleContext *context) { m_share = context; }
+    AngleContext *shareContext() const { return m_share; }
+    bool create();
+    bool makeCurrent(const void *surface);
+    void doneCurrent();
+    void moveToThread(QThread *) {}
+    bool isOpenGLES() const { return true; }
+    bool hasExtension(const QByteArray &name) const;
+    AngleFunctions *extraFunctions() { return &m_functions; }
+
+private:
+    AngleContext *m_share = nullptr;
+    void *m_context = nullptr, *m_surface = nullptr;
+    AngleFunctions m_functions;
+};

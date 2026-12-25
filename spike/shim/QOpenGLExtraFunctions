@@ -1,0 +1,81 @@
+#pragma once
+// Stands in for Qt's class, so that the engine, unchanged, calls
+// ANGLE's OpenGL ES. Each function is looked up by name once.
+#define GL_GLEXT_PROTOTYPES
+#include <QtGui/qopengl.h>
+#ifdef __linux__
+#include <GL/glext.h>
+#endif
+void *angleFunction(const char *name);
+class AngleFunctions {
+public:
+    void initializeOpenGLFunctions() {}
+#define ANGLE_FN(name) \
+    template <class... A> static auto name(A... a) { \
+        static const auto f = reinterpret_cast<decltype(&::name)>(angleFunction(#name)); \
+        return f(a...); \
+    }
+    ANGLE_FN(glActiveTexture)
+    ANGLE_FN(glAttachShader)
+    ANGLE_FN(glBindBuffer)
+    ANGLE_FN(glBindFramebuffer)
+    ANGLE_FN(glBindTexture)
+    ANGLE_FN(glBindVertexArray)
+    ANGLE_FN(glBlendColor)
+    ANGLE_FN(glBlendEquation)
+    ANGLE_FN(glBlendEquationSeparate)
+    ANGLE_FN(glBlendFunc)
+    ANGLE_FN(glBlendFuncSeparate)
+    ANGLE_FN(glBlitFramebuffer)
+    ANGLE_FN(glBufferData)
+    ANGLE_FN(glCheckFramebufferStatus)
+    ANGLE_FN(glClear)
+    ANGLE_FN(glClearColor)
+    ANGLE_FN(glColorMask)
+    ANGLE_FN(glCompileShader)
+    ANGLE_FN(glCreateProgram)
+    ANGLE_FN(glCreateShader)
+    ANGLE_FN(glDeleteBuffers)
+    ANGLE_FN(glDeleteFramebuffers)
+    ANGLE_FN(glDeleteProgram)
+    ANGLE_FN(glDeleteShader)
+    ANGLE_FN(glDeleteTextures)
+    ANGLE_FN(glDeleteVertexArrays)
+    ANGLE_FN(glDisable)
+    ANGLE_FN(glDrawArrays)
+    ANGLE_FN(glEnable)
+    ANGLE_FN(glEnableVertexAttribArray)
+    ANGLE_FN(glFinish)
+    ANGLE_FN(glFlush)
+    ANGLE_FN(glFramebufferTexture2D)
+    ANGLE_FN(glGenBuffers)
+    ANGLE_FN(glGenFramebuffers)
+    ANGLE_FN(glGenTextures)
+    ANGLE_FN(glGenVertexArrays)
+    ANGLE_FN(glGetError)
+    ANGLE_FN(glGetIntegerv)
+    ANGLE_FN(glGetProgramInfoLog)
+    ANGLE_FN(glGetProgramiv)
+    ANGLE_FN(glGetShaderInfoLog)
+    ANGLE_FN(glGetShaderiv)
+    ANGLE_FN(glGetString)
+    ANGLE_FN(glGetUniformLocation)
+    ANGLE_FN(glLinkProgram)
+    ANGLE_FN(glPixelStorei)
+    ANGLE_FN(glReadPixels)
+    ANGLE_FN(glShaderSource)
+    ANGLE_FN(glTexImage2D)
+    ANGLE_FN(glTexParameteri)
+    ANGLE_FN(glUniform1f)
+    ANGLE_FN(glUniform1fv)
+    ANGLE_FN(glUniform1i)
+    ANGLE_FN(glUniform2f)
+    ANGLE_FN(glUseProgram)
+    ANGLE_FN(glVertexAttribPointer)
+    ANGLE_FN(glViewport)
+#undef ANGLE_FN
+};
+// Qt's own classes of these names are in QtGui, so these have others. Both
+// here: shaderworker.h names the context after including only this.
+#define QOpenGLExtraFunctions AngleFunctions
+#define QOpenGLContext AngleContext

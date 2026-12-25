@@ -1,0 +1,60 @@
+name: Spike
+# Does a picture drawn by ANGLE reach Qt Quick's window, with both on Metal?
+on:
+  push:
+    branches: [spike/angle-window]
+permissions:
+  contents: read
+concurrency:
+  group: spike
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  window:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4
+        with:
+          version: 6.12.1
+          cache: true
+          setup-python: false
+      - name: ANGLE, out of Electron
+        run: |
+          curl -sSfL -o e.zip https://github.com/electron/electron/releases/download/v43.10.1/electron-v43.10.1-darwin-arm64.zip
+          echo "6f5c559b4ff713dbb87b38c28b128a2f26b824041bf1188ea8fa41f5188598ba  e.zip" | shasum -a 256 -c
+          mkdir angle && unzip -oqj e.zip '*/libGLESv2.dylib' '*/libEGL.dylib' -d angle && ls -la angle
+          echo "ANGLE_LIBS=$PWD/angle" >> "$GITHUB_ENV"
+      - name: Build
+        run: cmake -S spike -B build -G Ninja -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" && cmake --build build
+      - name: Run
+        run: |
+          mkdir -p out
+          run() { echo "== $*"; perl -e 'alarm 60; exec @ARGV' "$@" 2>&1 || echo "  ENDED $?"; }
+          {
+            run build/spike check nowait 60 6
+            run build/spike check wait 60 6
+            run build/spike check finish 60 6
+            run build/spike check nowait 600 6
+            run build/spike check wait 600 6
+            run env SPIKE_RESIZE=1 build/spike check wait 60 8
+            run env MTL_DEBUG_LAYER=1 SPIKE_RESIZE=1 build/spike check wait 60 5
+            p=(); for n in hero aurora neon-tunnel ferrofluid venation sovereign-lotus; do p+=(src/presets/$n.json); done
+            run build/spike show spot 18 "${p[@]}"
+            run build/spike show worker 18 "${p[@]}"
+            run env SPIKE_SIZE=1920x1080 build/spike show worker 18 "${p[@]}"
+            run env MTL_DEBUG_LAYER=1 build/spike show worker 8 "${p[@]}"
+            for f in "${p[@]}"; do run env SPIKE_SIZE=640x360 build/spike grab "out/$(basename "$f" .json).png" 20 "$f"; done
+          } | tee out/results.txt
+          grep -q 'ENDED' <(sed '/nowait/,/^==/d' out/results.txt) && echo "::warning::something ended badly" || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: spike
+          path: out
