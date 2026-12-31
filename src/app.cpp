@@ -80,7 +80,7 @@ QVariantMap App::about() const {
 #ifdef Q_OS_WIN
     const QString sound = "WASAPI", titles = "Windows media controls";
 #elif defined(Q_OS_MACOS)
-    const QString sound = "none yet", titles = "none yet";
+    const QString sound = "Core Audio", titles = "none";
 #else
     const QString sound = "PipeWire", titles = "MPRIS";
 #endif

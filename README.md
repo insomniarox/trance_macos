@@ -9,8 +9,9 @@
 > [macOS check](https://github.com/insomniarox/trance_macos/actions/workflows/macos.yml)
 > keeps a zip with `Trance.app`. macOS stops its first start, as it isn't
 > signed with Apple: allow it in System Settings → Privacy & Security → *Open
-> Anyway*. Why things are as they are is in [docs/adr](docs/adr). What follows
-> is Trance's own README.
+> Anyway*. Track titles, the screensaver and the wallpaper are left out. Why
+> things are as they are is in [docs/adr](docs/adr). What follows is Trance's
+> own README.
 
 A music visualizer for Linux and Windows 11. It listens to whatever your
 speakers play and draws it: feedback tunnels, flow fields, wireframe

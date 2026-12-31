@@ -10,6 +10,8 @@ Decided 2026-12-31.
   certificate of our own, made on 2026-12-31 and good for 20 years.
 - The app's name to macOS is `com.eoschaos.trance`, for good: permissions are
   kept under it.
+- No track titles, nor their setting and key. macOS has no public way to ask
+  whatever player is running what it plays.
 
 ## What follows
 

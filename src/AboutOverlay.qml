@@ -290,11 +290,11 @@ Rectangle {
             }
             TextButton {
                 text: qsTr("Source code")
-                onClicked: Qt.openUrlExternally("https://github.com/insomniarox/trance")
+                onClicked: Qt.openUrlExternally("https://github.com/insomniarox/trance_macos")
             }
             TextButton {
                 text: qsTr("Report a problem")
-                onClicked: Qt.openUrlExternally("https://github.com/insomniarox/trance/issues")
+                onClicked: Qt.openUrlExternally("https://github.com/insomniarox/trance_macos/issues")
             }
             TextButton {
                 primary: true

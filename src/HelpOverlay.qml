@@ -34,7 +34,7 @@ Rectangle {
         { title: qsTr("Picture"), keys: [
             [["T"], qsTr("Change the colors: theme, palettes, or the preset's own")],
             [["G"], qsTr("Glass: let the desktop show through")],
-            [["N"], qsTr("Track titles: in the corner, in the picture, or off")],
+            ...(Ui.mac ? [] : [[["N"], qsTr("Track titles: in the corner, in the picture, or off")]]),
             [["D"], qsTr("Debug overlay: preset, frame rate and load, sound and levels")],
             [["F"], qsTr("Full screen; F11 or a double-click too")]
         ] },

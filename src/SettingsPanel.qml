@@ -357,6 +357,7 @@ SidePanel {
                     Toggle { checked: Settings.showNames; onToggled: Settings.showNames = checked }
                 }
                 Setting {
+                    visible: !Ui.mac
                     label: qsTr("Track titles")
                     Choice {
                         readonly property var styles: ["corner", "picture", "off"]
