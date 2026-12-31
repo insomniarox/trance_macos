@@ -41,8 +41,25 @@ outside=$(find "$APP" -type f -perm +111 -exec otool -L {} + | awk '/^\t/ {print
     grep -vE '^(/System/|/usr/lib/|@executable_path/|@rpath/|@loader_path/)' | sort -u || true)
 [ -z "$outside" ] || { echo "Still needed from outside the app: $outside" >&2; exit 1; }
 
-# Signed by nobody in particular (-), which Apple silicon asks for at least.
-codesign --force --deep --sign - "$APP"
+# With Trance's own key where it is given (SIGNING_KEY, in base64, and its
+# SIGNING_PASSWORD), or by nobody in particular, which Apple silicon asks for
+# at least. See docs/adr/0002. A keychain of its own keeps the key out of the
+# user's.
+signer=(--sign -)
+if [ -n "${SIGNING_KEY:-}" ]; then
+    keys=$(mktemp -d)
+    trap 'security delete-keychain "$keys/keychain"; rm -rf "$keys"' EXIT
+    base64 -d <<< "$SIGNING_KEY" > "$keys/key.p12"
+    security create-keychain -p trance "$keys/keychain"
+    security unlock-keychain -p trance "$keys/keychain"
+    security import "$keys/key.p12" -k "$keys/keychain" -P "$SIGNING_PASSWORD" -T /usr/bin/codesign
+    security set-key-partition-list -S apple-tool:,apple: -s -k trance "$keys/keychain" > /dev/null
+    # macOS 26 signs only with keychains in the user's list, 27 with any.
+    # Deleting the keychain takes it off the list again.
+    security list-keychains -d user | xargs security list-keychains -d user -s "$keys/keychain"
+    signer=(--keychain "$keys/keychain" --sign Trance)
+fi
+codesign --force --deep "${signer[@]}" "$APP"
 codesign --verify --deep --strict "$APP"
 
 ZIP=$ROOT/dist/trance-$VERSION-macos-arm64.zip

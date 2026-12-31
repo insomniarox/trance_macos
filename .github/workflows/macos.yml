@@ -88,8 +88,14 @@ jobs:
       # Started as Finder does, with Qt's own folder out of reach.
       - name: Package
         if: matrix.part == 'app'
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
         run: |
           bin/package-mac
+          # By the key the permission to listen is kept under. A fork has none.
+          signed=$(codesign -d -r- dist/Trance.app 2>&1); echo "$signed"
+          [ -z "$SIGNING_KEY" ] || grep -q 'H"a8fd8a03b14c9a807f8578696b428aea73b8c626"' <<< "$signed"
           mkdir trial; ditto -x -k dist/*.zip trial
           mv "$QT_ROOT_DIR" "$QT_ROOT_DIR-away"
           trap 'mv "$QT_ROOT_DIR-away" "$QT_ROOT_DIR"' EXIT
