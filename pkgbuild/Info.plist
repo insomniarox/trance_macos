@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- What macOS reads of Trance.app. bin/package-mac fills in VERSION. The
+     identifier stays as it is: the permissions given to Trance hang on it. -->
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key>
+    <string>com.eoschaos.trance</string>
+    <key>CFBundleName</key>
+    <string>Trance</string>
+    <key>CFBundleDisplayName</key>
+    <string>Trance</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleExecutable</key>
+    <string>trance</string>
+    <key>CFBundleIconFile</key>
+    <string>trance</string>
+    <key>CFBundleShortVersionString</key>
+    <string>VERSION</string>
+    <key>CFBundleVersion</key>
+    <string>VERSION</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>15.0</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.music</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSAudioCaptureUsageDescription</key>
+    <string>Trance draws the music your Mac plays. It listens only while it is open, and keeps and sends nothing of it.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Trance can draw what the microphone hears, if you choose it in the settings. It keeps and sends nothing of it.</string>
+</dict>
+</plist>
