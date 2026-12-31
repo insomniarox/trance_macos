@@ -288,6 +288,7 @@ private slots:
     void demoTrackIsHeard();
     void aPlayerThatQuitsIsHeardToStop_data();
     void aPlayerThatQuitsIsHeardToStop();
+    void aRefusalIsSaid();
     void titlesFollowWhatWindowsSaysIsPlaying();
 
     // show.cpp

@@ -17,3 +17,7 @@ Decided 2026-12-31.
   System Settings → Privacy & Security → *Open Anyway*.
 - macOS knows an app signed ad hoc by its exact contents, so it may ask for
   the permission to listen again after an update.
+- Without Apple's store there is nobody to turn down an undocumented call. One
+  is used: which program a process works for, as Chromium and Firefox ask too.
+  Safari's sound comes from a helper of macOS' that only it can put a name to.
+  Should Apple take it out, Safari is listed by the helper's name.
