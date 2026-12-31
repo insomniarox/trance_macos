@@ -54,6 +54,9 @@ if [ -n "${SIGNING_KEY:-}" ]; then
     security unlock-keychain -p trance "$keys/keychain"
     security import "$keys/key.p12" -k "$keys/keychain" -P "$SIGNING_PASSWORD" -T /usr/bin/codesign
     security set-key-partition-list -S apple-tool:,apple: -s -k trance "$keys/keychain" > /dev/null
+    # macOS 26 signs only with keychains in the user's list, 27 with any.
+    # Deleting the keychain takes it off the list again.
+    security list-keychains -d user | xargs security list-keychains -d user -s "$keys/keychain"
     signer=(--keychain "$keys/keychain" --sign Trance)
 fi
 codesign --force --deep "${signer[@]}" "$APP"
