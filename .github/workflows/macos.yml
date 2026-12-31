@@ -24,7 +24,14 @@ defaults:
     shell: bash
 
 jobs:
+  # Three machines at once, each building for itself, which the kept compiled
+  # files make quick. One machine took 11 minutes, three take about 5.
   build:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [app, tests 1, tests 2]
+    name: ${{ matrix.part }}
     runs-on: macos-26
     timeout-minutes: 25
     env:
@@ -45,13 +52,34 @@ jobs:
           cache: true
           setup-python: false
 
+      # What was compiled before, kept by one part for all three.
+      - uses: actions/cache/restore@v5
+        id: compiled
+        with:
+          path: .ccache
+          key: compiled-${{ github.sha }}
+          restore-keys: compiled-
+
       # A warning fails the build.
       - name: Build
+        env:
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+          CCACHE_MAXSIZE: 200M
         run: |
-          cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" -DCMAKE_CXX_FLAGS=-Werror
+          brew install --quiet ccache
+          cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" -DCMAKE_CXX_FLAGS=-Werror \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache
           cmake --build build
+          ccache -s
+
+      - uses: actions/cache/save@v5
+        if: matrix.part == 'app' && steps.compiled.outputs.cache-hit != 'true'
+        with:
+          path: .ccache
+          key: compiled-${{ github.sha }}
 
       - name: Commands
+        if: matrix.part == 'app'
         run: |
           build/trance version
           build/trance list | wc -l
@@ -59,6 +87,7 @@ jobs:
 
       # Started as Finder does, with Qt's own folder out of reach.
       - name: Package
+        if: matrix.part == 'app'
         run: |
           bin/package-mac
           mkdir trial; ditto -x -k dist/*.zip trial
@@ -76,7 +105,9 @@ jobs:
       # takes over 200 s is stopped and named. A test that skips itself fails
       # the run unless it is one of SKIPS_ALLOWED.
       - name: Test
+        if: matrix.part != 'app'
         env:
+          PART: ${{ matrix.part }}
           # Only one window at a time has the keyboard, so these run alone.
           KEYBOARD: >-
             windowLoadsEveryPanel keysAnswerListsAndQuestions arrowsGoOnFromThePreset
@@ -94,6 +125,8 @@ jobs:
           ./trance_tests -datatags 2>/dev/null |
             sed -n 's/^TranceTests engineDrawsEveryPreset /engineDrawsEveryPreset:/p' >> list.txt
           grep -q '^engineDrawsEveryPreset:' list.txt
+          # Every other test, by turns: this part's half.
+          awk -v part="${PART#tests }" 'NR % 2 == part - 1' list.txt > part.txt && mv part.txt list.txt
           cat > one.sh <<'S'
           start=$(date +%s)
           log=../../logs/${1/:/-}
@@ -129,6 +162,7 @@ jobs:
       # heard by every kind of source. Permission is given, or refused, where
       # macOS keeps it, which only a machine like this one lets a program do.
       - name: Hearing
+        if: matrix.part == 'app'
         run: |
           brew install --quiet --cask blackhole-2ch; brew install --quiet switchaudio-osx
           cat > permission.sh <<'S'
@@ -157,14 +191,16 @@ jobs:
           kill $tone
 
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: always() && matrix.part != 'app'
         with:
-          name: logs
+          name: logs ${{ matrix.part }}
           path: logs
           if-no-files-found: ignore
 
+      # As it is: zipped once is enough.
       - uses: actions/upload-artifact@v7
+        if: matrix.part == 'app'
         with:
-          name: Trance.app
           path: dist/*.zip
+          archive: false
           if-no-files-found: error
