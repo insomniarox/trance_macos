@@ -115,8 +115,9 @@ if(WIN32)
     # and no min and max macros from its windows.h.
     target_compile_definitions(trance_core PUBLIC _USE_MATH_DEFINES NOMINMAX)
 elseif(APPLE)
-    target_sources(trance_core PRIVATE src/audiocapture_macos.cpp src/awake_macos.cpp src/nowplaying_macos.cpp)
-    target_link_libraries(trance_core PUBLIC "-framework CoreFoundation" "-framework IOKit")
+    target_sources(trance_core PRIVATE src/audiocapture_macos.mm src/awake_macos.cpp src/nowplaying_macos.cpp)
+    target_link_libraries(trance_core PUBLIC "-framework CoreFoundation" "-framework IOKit"
+        "-framework CoreAudio" "-framework AudioToolbox" "-framework AVFoundation")
     # The engine draws with Metal, by files named as Qt's OpenGL headers, which
     # have to be found before those (see src/metal/metalgl.h).
     enable_language(OBJCXX)
@@ -124,7 +125,7 @@ elseif(APPLE)
     target_sources(trance_core PRIVATE
         src/metal/metalgl.mm src/metal/metalgl.h src/metal/metalitem.mm src/metal/metalitem.h
         src/metal/shadertranslation.cpp src/metal/shadertranslation.h)
-    set_source_files_properties(src/metal/metalgl.mm src/metal/metalitem.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
+    set_source_files_properties(src/audiocapture_macos.mm src/metal/metalgl.mm src/metal/metalitem.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
     target_link_libraries(trance_core PUBLIC "-framework Metal" "-framework AppKit")
     # Apple's own OpenGL header, for the types and names, marks every call as
     # deprecated, a warning a line.

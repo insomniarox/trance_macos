@@ -643,12 +643,9 @@ void TranceTests::captureLeavesOutWhatIsNotPluggedIn()
 // tests/pipewire-sandbox gives.
 void TranceTests::captureStartsAndStops()
 {
-#ifdef Q_OS_MACOS
-    QSKIP("Trance can't listen on macOS yet");
-#endif
 #ifndef Q_OS_WIN
     if (!qEnvironmentVariableIsSet("TRANCE_TEST_HEARS"))
-        QSKIP("Needs PipeWire: run it in tests/pipewire-sandbox with TRANCE_TEST_HEARS set");
+        QSKIP("Needs PipeWire, or on macOS a sound card and permission: set TRANCE_TEST_HEARS");
 #endif
     Analyzer analyzer;
     {
@@ -700,7 +697,7 @@ void TranceTests::captureStartsAndStops()
 // tone; TRANCE_TEST_HEARS names the application that plays it.
 void TranceTests::captureHearsWhatPlays()
 {
-#ifdef Q_OS_WIN
+#ifndef Q_OS_LINUX
     const QString player = qEnvironmentVariable("TRANCE_TEST_HEARS");
     if (player.isEmpty())
         QSKIP("Needs a sound card and a tone playing on it: see tests/tone.ps1");
@@ -716,7 +713,7 @@ void TranceTests::captureHearsWhatPlays()
         for (const AudioCapture::Node &node : nodes) {
             if (node.kind == AudioCapture::Node::Application)
                 found = found || node.application.compare(player, Qt::CaseInsensitive) == 0;
-            else if (node.available)
+            else if (node.available && node.label.contains(qEnvironmentVariable("TRANCE_TEST_DEVICE")))
                 sources << (node.kind == AudioCapture::Node::Output ? "output:" : "input:") + node.name;
         }
         QVERIFY2(found || waited.elapsed() < 20000, "The application playing the tone never got on the list");
@@ -739,7 +736,7 @@ void TranceTests::captureHearsWhatPlays()
         qInfo().noquote() << "heard, heard to stop, and heard again:" << source;
     }
 #else
-    QSKIP("How Windows is listened to is only tried on Windows");
+    QSKIP("How Windows and macOS are listened to is only tried there");
 #endif
 }
 
@@ -781,13 +778,18 @@ void TranceTests::demoTrackIsHeard()
 // When a player quits, nothing may arrive any more: an application's
 // stream is gone, and an output with nothing playing can go to sleep.
 // The analyzer holds on to the last sound it was given, so it has to be
-// told that it is quiet. pw-cat plays the demo track here and is
-// stopped in the middle of it.
+// told that it is quiet. pw-cat, or on macOS afplay, plays the demo track
+// here and is stopped in the middle of it.
+#ifdef Q_OS_MACOS
+#define PLAYER "afplay"
+#else
+#define PLAYER "pw-cat"
+#endif
 void TranceTests::aPlayerThatQuitsIsHeardToStop_data()
 {
     QTest::addColumn<QString>("source");
     QTest::newRow("everything") << "system";
-    QTest::newRow("the application") << "app:pw-cat";
+    QTest::newRow("the application") << "app:" PLAYER;
 }
 
 void TranceTests::aPlayerThatQuitsIsHeardToStop()
@@ -817,7 +819,11 @@ void TranceTests::aPlayerThatQuitsIsHeardToStop()
     }
     file.close();
     QProcess player;
-    player.start("pw-cat", {"-p", file.fileName()});
+#ifdef Q_OS_MACOS
+    player.start(PLAYER, {file.fileName()});
+#else
+    player.start(PLAYER, {"-p", file.fileName()});
+#endif
     QVERIFY(player.waitForStarted());
 
     Analyzer analyzer;
@@ -826,7 +832,7 @@ void TranceTests::aPlayerThatQuitsIsHeardToStop()
     QElapsedTimer since;
     since.start();
     const auto silent = [&] { return analyzer.analyze(since.restart() / 1000.0).silent; };
-    QTRY_VERIFY2_WITH_TIMEOUT(!silent(), qPrintable("pw-cat was not heard. " + capture.error()), 10000);
+    QTRY_VERIFY2_WITH_TIMEOUT(!silent(), qPrintable(PLAYER " was not heard. " + capture.error()), 10000);
     QTest::qWait(1000);
     QVERIFY(!silent());
 
@@ -837,6 +843,28 @@ void TranceTests::aPlayerThatQuitsIsHeardToStop()
     QTRY_VERIFY2_WITH_TIMEOUT(silent(), "It was not heard to stop", 3000);
     qInfo() << "heard to stop after" << quit.elapsed() << "ms";
 #endif
+}
+
+// Without permission macOS lets a program listen and gives it silence, which
+// Trance has to tell from nothing playing. The demo track needs none.
+// TRANCE_TEST_REFUSED says that permission is refused, as GitHub's runner is
+// made to for this.
+void TranceTests::aRefusalIsSaid()
+{
+    if (!qEnvironmentVariableIsSet("TRANCE_TEST_REFUSED"))
+        QSKIP("Needs permission to listen refused by macOS: set TRANCE_TEST_REFUSED");
+    Analyzer analyzer;
+    AudioCapture capture(&analyzer);
+    // Each says which permission it is, so that what the one before said
+    // doesn't pass for it.
+    capture.start("system");
+    QTRY_VERIFY2_WITH_TIMEOUT(capture.error().contains("System Audio Recording"), qPrintable(capture.error()), 8000);
+    capture.start("microphone");
+    QTRY_VERIFY2_WITH_TIMEOUT(capture.error().contains("Microphone"), qPrintable(capture.error()), 8000);
+    capture.start("demo");
+    QTRY_VERIFY_WITH_TIMEOUT(!analyzer.analyze(0.016).silent, 8000);
+    // Said on the window's thread, a moment after the sound is there.
+    QTRY_VERIFY2_WITH_TIMEOUT(capture.error().isEmpty(), qPrintable(capture.error()), 8000);
 }
 
 // Titles on Windows come from its media controls. The test is the media

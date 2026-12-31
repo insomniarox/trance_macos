@@ -16,7 +16,8 @@ class Analyzer;
 // with the speakers in the same way.
 //
 // How the listening is done differs by system, and so does the file it is
-// in: audiocapture_pipewire.cpp on Linux, audiocapture_wasapi.cpp on Windows.
+// in: audiocapture_pipewire.cpp on Linux, audiocapture_wasapi.cpp on Windows,
+// audiocapture_macos.mm on macOS.
 // What the sources are called, what goes on the list of them, and trying
 // again when the sound goes away are the same everywhere, and are in
 // audiocapture.cpp.
