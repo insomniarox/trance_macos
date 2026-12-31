@@ -732,7 +732,8 @@ void TranceTests::captureHearsWhatPlays()
         QTRY_VERIFY2_WITH_TIMEOUT(!silent(), qPrintable(source + " was not heard. " + capture.error()), 20000);
         QTRY_VERIFY2_WITH_TIMEOUT(silent(), qPrintable(source + " was not heard to stop"), 20000);
         QTRY_VERIFY2_WITH_TIMEOUT(!silent(), qPrintable(source + " was not heard again. " + capture.error()), 20000);
-        QVERIFY2(capture.error().isEmpty(), qPrintable(capture.error()));
+        // Said on this thread, a few milliseconds after the sound is there.
+        QTRY_VERIFY2_WITH_TIMEOUT(capture.error().isEmpty(), qPrintable(capture.error()), 1000);
         qInfo().noquote() << "heard, heard to stop, and heard again:" << source;
     }
 #else
