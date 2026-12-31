@@ -614,7 +614,9 @@ void TranceTests::listMenuKeepsThePreset()
     QVERIFY2(test.ok(), qPrintable("The window didn't load: " + test.said.join('\n')));
     Catalog &catalog = test.app->catalog();
     QVERIFY(catalog.newList("Late night", ""));
-    QVERIFY(test.app->show().select("Aurora"));
+    // The list scrolls to the preset that shows: with the first, it stays at
+    // the top, and the row clicked below in sight.
+    QVERIFY(test.app->show().select(catalog.library().presets()[0].name));
     test.evaluate("win.toggleBrowser()");
 
     // What says this, the topmost first: the menu before the browser, which
@@ -636,9 +638,7 @@ void TranceTests::listMenuKeepsThePreset()
         QVERIFY2(item, qPrintable(text));
         QTest::mouseClick(test.window, button, {}, item->mapToScene(item->boundingRect().center()).toPoint());
     };
-    // The row after Aurora's, which is in sight where Aurora is: the list
-    // opens at the top and then scrolls there.
-    const QString name = catalog.library().presets()[catalog.library().indexOf("Aurora") + 1].name;
+    const QString name = catalog.library().presets()[2].name;
     QTRY_VERIFY(saying(root, name));
     // Said for a pick of the one showing too, which may be the row there.
     QSignalSpy picked(&test.app->editor(), &Editor::nameChanged);
