@@ -1,0 +1,72 @@
+{
+  "name": "Girih",
+  "author": "Trance",
+  "description": "The star tiling of a palace wall, laid across the whole screen in jade and slowly turning. The straps between the stars open and close with the voices, and behind them burn the stars: the rumble lights the one in the middle, each higher range the next ring out, the cymbals the edge.",
+  "palette": "jade",
+  "init": "turn = rand(6)",
+  "frame": "turn = turn + dt*(0.012 + 0.025*min(vol_att, 2))\nct = cos(turn)\nst = sin(turn)\nopen = open + (smoothstep(0.35, 1.75, highmid_att) - open)*min(1, dt*5)\ngate = gate + (min(presence_att, 2) - gate)*min(1, dt*5)\nwide = 0.25*(1 + 0.42*open)\nglow = 0",
+  "feedback": {
+    "decay": 0.82,
+    "zoom": "1.004 + 0.02*beat",
+    "blur": 0.5,
+    "edge": "black"
+  },
+  "layers": [
+    {
+      "type": "shape",
+      "sides": 4,
+      "instances": 242,
+      "radius": 0.2,
+      "blend": "max",
+      "color": "palette(0.46 + 0.32*min(choose(length(floor(n/2) % 11 - 5, floor(n/22) - 5)*1.19, sub_att, low_att, lowmid_att, highmid_att, presence_att, air_att), 1.5)/1.5)",
+      "color2": "palette(0.42)",
+      "border": "palette(0.74)",
+      "borderAlpha": "glow",
+      "borderWidth": "1.5 + 1.5*glow",
+      "code": "k = floor(n/2)\ngx = (k % 11 - 5)*0.5\ngy = (floor(k/11) - 5)*0.5\nx = gx*ct - gy*st\ny = gx*st + gy*ct\nangle = turn + (n % 2)*pi/4\nlit = choose(length(gx, gy)*2.38, sub_att, low_att, lowmid_att, highmid_att, presence_att, air_att)\nglow = clamp(0.4 + 0.65*(lit - 0.35), 0.4, 1)\nradius = 0.13 + 0.05*glow\na = glow\na2 = glow*0.9"
+    },
+    {
+      "type": "shape",
+      "sides": 8,
+      "instances": 100,
+      "radius": "0.05 + 0.035*gate",
+      "alpha": "0.15 + 0.4*gate",
+      "alpha2": 0.1,
+      "color": "palette(0.7)",
+      "color2": "palette(0.4)",
+      "border": "palette(0.65)",
+      "borderAlpha": "0.4 + 0.3*gate",
+      "borderWidth": 2,
+      "code": "k = n\ngx = (k % 10 - 4.5)*0.5\ngy = (floor(k/10) - 4.5)*0.5\nx = gx*ct - gy*st\ny = gx*st + gy*ct\nangle = -turn"
+    },
+    {
+      "type": "shape",
+      "sides": 4,
+      "instances": 242,
+      "radius": "wide",
+      "alpha": 0,
+      "alpha2": 0,
+      "border": "palette(0.68)",
+      "borderAlpha": 1,
+      "borderWidth": "7 + 5*open",
+      "code": "k = floor(n/2)\ngx = (k % 11 - 5)*0.5\ngy = (floor(k/11) - 5)*0.5\nx = gx*ct - gy*st\ny = gx*st + gy*ct\nangle = turn + (n % 2)*pi/4"
+    },
+    {
+      "type": "shape",
+      "sides": 4,
+      "instances": 242,
+      "radius": "wide",
+      "alpha": 0,
+      "alpha2": 0,
+      "border": "palette(0.2)",
+      "borderAlpha": 1,
+      "borderWidth": "4 + 5*open",
+      "code": "k = floor(n/2)\ngx = (k % 11 - 5)*0.5\ngy = (floor(k/11) - 5)*0.5\nx = gx*ct - gy*st\ny = gx*st + gy*ct\nangle = turn + (n % 2)*pi/4"
+    }
+  ],
+  "post": {
+    "bloom": 0.6,
+    "bloomThreshold": 0.6,
+    "vignette": 0.45
+  }
+}

@@ -6,12 +6,16 @@
 #include <algorithm>
 #include <limits>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "audio.h"
 #include "brush.h"
+#include "cover.h"
 #include "mesh.h"
+#include "morph.h"
 #include "preset.h"
+#include "sparks.h"
 #include "wake.h"
 
 // Draws presets with OpenGL. It knows nothing about windows: give it a
@@ -23,8 +27,9 @@
 // drawn on top, and that buffer goes to the screen through the post pass.
 //
 // A change of preset is not a cut. For its length both presets run on the
-// one picture: the motion and the look hand over place by place, the layers
-// fade across, and a wave reshapes itself into the next preset's wave.
+// one picture: the motion and the look hand over place by place, what the
+// layers draw turns into what the next preset's draw (see morph.h), and
+// their sparks fly on in it.
 // Somewhere else to have a preset's two shaders built, so that drawing
 // doesn't stop for it. request() hands over the fragment shaders under a
 // number; take() gives back one finished pair at a time, oldest first, and
@@ -114,6 +119,10 @@ public:
     // whether a preset's shaders are still being built.
     double changeProgress() const { return m_old ? double(m_blend) : 1.0; }
     QString changePattern() const;
+    // How many of the arriving preset's layers are made from one of the leaving
+    // preset's, sparks from sparks included, and how many it has. Settled as the
+    // change begins; 0 and 0 when none is under way.
+    std::pair<int, int> pairedLayers() const;
     QStringList visitorNames() const;
     int particleCount() const;
     int vertexCount() const { return m_lastVertices; }
@@ -148,13 +157,13 @@ private:
     using Point = Brush::Point;
     using SheetPoint = Brush::SheetPoint;
     using SheetView = Brush::SheetView;
-    struct Particle {
-        float x, y, vx, vy, age, life, seed;
-        float r, g, b; // the color where it was born: its color code reads it as r, g, b
-    };
+    using Turn = Brush::Turn;
     struct LayerState {
-        std::vector<Particle> particles;
+        std::vector<Spark> particles;
         double owed = 0; // fractional particles still to be born
+        // During a change: its sparks go over to a layer of the new preset, a
+        // few at a time.
+        bool passing = false;
         std::vector<float> history; // terrain and wireframe rows, newest first
         int rows = 0, cols = 0;
         double phase = 0;
@@ -179,23 +188,20 @@ private:
     // it, or keeping the brighter of the two, which never grows past the
     // layer's own color however often it is drawn there.
     enum class Blend : uint8_t { Over, Add, Max };
-    // A wave as it is about to be drawn, kept apart from the drawing so two
-    // of them can be blended into one.
+    // A wave as it is about to be drawn, kept apart from the drawing, as a
+    // change of preset turns it into something else first.
     struct WaveShape {
         std::vector<Point> points;
         std::vector<float> levels; // how loud the sound is at each point
         bool closed = false, dots = false;
-        Blend blend = Blend::Add;
         float halfWidth = 0;
         // Each point's own half width, when the point code sets size; else empty.
         std::vector<float> widths;
         QString mirror;
     };
-    // Where something loud is on screen, for particles to be born at.
-    struct Spot {
-        float x, y, level;
-        float r, g, b; // the color drawn there, for the sparks born at it
-    };
+    // Makes a spot of a place on a layer. What doesn't show sheds no sparks;
+    // only a wave does, unseen too, so that they can come from any line.
+    static void shed(std::vector<Spot> &spots, float opacity, const Spot &spot);
     // One preset, running.
     struct Scene {
         CompiledPreset p;
@@ -217,10 +223,16 @@ private:
         qint64 frames = 0;
         float lut[256][3] = {}, lutFrom[256][3] = {}, lutTo[256][3] = {};
         float lutFade = 1, paletteSpan = 1;
-        std::vector<Spot> waveSpots, barSpots;
+        std::vector<Spot> waveSpots, barSpots, shapeSpots;
+        // The solid layers drawn so far, kept only for sparks with depth.
+        Cover cover;
+        bool covers = false;
         // Visitors only: when it came, how long it stays, how much it shows.
         double age = 0, life = 0;
         std::vector<double> scratch;
+        // What flowAt gives each place a value of its own: x, y, rad, ang
+        // and every name the pixel code sets.
+        std::vector<int> flowNames;
         // What flowAt worked out last and the settings it was from, as it is
         // asked point after point and they seldom differ from one to the
         // next. Not a number to begin with, which nothing equals.
@@ -230,7 +242,6 @@ private:
             double zoomK = 0, sxK = 0, syK = 0, ca = 1, sa = 0;
             double f0 = 0, f1 = 0, f2 = 0, f3 = 0;
         } flow;
-        bool pixelReadsAngle = true;
     };
 
     void initialize();
@@ -261,7 +272,17 @@ private:
     void present(unsigned targetFbo, int width, int height, float mix);
     void warpScene(Scene &scene, const Target &from, const Target &to, float blend, GLuint other);
     void compositeScene(Scene &scene, GLuint fbo, int width, int height, float blend, GLuint snapshot, bool glass);
-    void drawLayers(Scene &scene, float alpha, bool stashWaves, bool morphWaves);
+    // Which half of a change a scene's layers are, if any.
+    enum class Side : uint8_t { Alone, Leaving, Arriving };
+    void drawLayers(Scene &scene, float alpha, Side side);
+    void drawLayer(const Block &layer, LayerState &state);
+    static QString lends(Scene &scene, const Block &layer);
+    void beginMorph();
+    void findCovered();
+    morph::Lines *lendsTo(Side side, int layer);
+    float shareOf(Side side, int layer, float alpha) const;
+    void drawMorph(int layer);
+    void drawGathering();
     void drawText();
     void emitText();
     void overlayText(GLuint fbo, int width, int height);
@@ -274,11 +295,21 @@ private:
                      const expr::Program *code) const;
     void workOut(PointRun &run, int count);
     void uploadVariables(GLuint program, const Scene &scene);
-    // Where the picture at (x, y) is carried to by this frame's feedback.
-    void flowAt(Scene &scene, float x, float y, float *toX, float *toY);
+    // Moves up to expr::Plan::Most places to where the picture there is
+    // carried by this frame's feedback.
+    void flowAt(Scene &scene, float *x, float *y, int count);
+    void carry(Scene &scene, float *x, float *y) const;
 
     void buildWave(const Block &layer, WaveShape &shape);
     void emitWave(const WaveShape &shape);
+    void lendWave(const WaveShape &shape);
+    void lendBar(const float tip[4], bool first, bool ring, const float (&at)[4][2]);
+    void lendShape(const float center[4], const float rim[4], float half, const Point &border);
+    void lendSheet(const std::vector<SheetPoint> &grid, int rows, int across, const SheetView &view,
+                   const QString &style, float halfWidth);
+    void drawGround(const std::vector<Point> &grid, int rows, int cols, const QString &style, float halfWidth);
+    void lendMesh(const mesh::Geometry &shape, const std::vector<SheetPoint> &points, const SheetView &view,
+                  bool dots, float halfWidth);
     void drawBars(const Block &layer, LayerState &state);
     void drawShape(const Block &layer);
     void drawTerrain(const Block &layer, LayerState &state);
@@ -290,13 +321,16 @@ private:
     void drawMeshCopy(const Block &layer, const mesh::Geometry &shape, Bins &hearing);
     SheetView placeMesh(const Block &layer, const mesh::Geometry &g, Bins &hearing,
                         std::vector<SheetPoint> &points, std::vector<float> &levels);
+    bool hidesSparks(const Block &layer) const;
+    void coverSparks(const SheetPoint &a, const SheetPoint &b, const SheetPoint &c, const SheetView &view);
     void drawParticles(const Block &layer, LayerState &state);
+    void handOverSparks(float share);
+    void drawSparks(const Sparks &s, const Block &layer, std::vector<Spark> &sparks, float shown);
     void drawVectors(const Block &layer);
     void darkenCenter();
 
     void drawTriangles();
     void flush(Blend blend);
-    float random();
 
     bool m_initialized = false;
     bool m_es = false;
@@ -319,6 +353,8 @@ private:
         const Scene *colors = nullptr;
     } m_on;
     void drawFor(Scene *scene, float alpha);
+    // Whose palette a scene goes by.
+    const Scene *colorsOf(const Scene *scene) const;
     // The scene whose flow carries what is being drawn: its own, the leaving
     // preset's too, or the showing preset's for a visitor, which has none.
     Scene &flowing();
@@ -334,12 +370,30 @@ private:
     // must not take up what the picture's alpha held before it.
     bool m_freshChange = false;
     float m_mix = 1;
+    float m_step = 1; // the share of what was left of the change that this frame took
+    // What the change turns into what: the layers that pair up, the lines
+    // each of the old ones lent this frame and how they go over. Gathering is
+    // the transition in which they all break up into sparks instead.
+    struct Morphing {
+        bool gathering = false;
+        std::vector<int> partner;     // of each new layer, the old one it is made from or -1
+        std::vector<int> partnerOf;   // of each old layer, the new one
+        std::vector<char> covered;    // whether something filled lies over an old layer; empty until settled
+        std::vector<morph::Lines> lent; // by each old layer
+        std::vector<char> used;       // whether a new layer took them up this frame
+        std::vector<morph::Plan> plans; // of each new layer
+        morph::Lines from, into;      // into: what the layer being drawn lends
+        morph::Stroke stroke;
+    } m_morph;
+    // Where the layer being drawn puts its lines, if a change wants them, and
+    // whether as one line where it could give one for each of its parts, and
+    // whether they may take its place at once.
+    morph::Lines *m_lend = nullptr;
+    bool m_lendOne = false, m_lendWhole = false;
     // How a frame's layers make up for its length; see drawLayerPass().
     float m_rateGain = 1;
     GLint m_primCover = -1, m_primGain = -1, m_primKeep = -1, m_primTexAlpha = -1;
-    std::vector<WaveShape> m_stash;
-    size_t m_stashUsed = 0;
-    WaveShape m_wave, m_morph;
+    WaveShape m_wave;
 
     QList<CompiledPreset> m_visitorPool;
     std::vector<std::unique_ptr<Scene>> m_visitors;
@@ -394,6 +448,9 @@ private:
     AudioFrame m_audio;
 
     double m_time = 0, m_dt = 1.0 / 60, m_fps = 60, m_progress = 0;
+    // The frames' length without the odd late one, and what the trails, and the
+    // light laid down on them, take this frame's for.
+    double m_pace = 1.0 / 60, m_trailDt = 1.0 / 60;
     // A preset whose shaders are being built elsewhere, and the number the
     // builder knows it by; anything older that comes back is thrown away.
     ProgramBuilder *m_builder = nullptr;
@@ -404,5 +461,5 @@ private:
     double m_glassOpacity = 0;
     double m_quality = 1;
     int m_maxLines = 1440;
-    uint32_t m_random = 0x2545F491u;
+    Dice m_dice;
 };

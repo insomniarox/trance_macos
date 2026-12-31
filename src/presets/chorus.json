@@ -4,12 +4,12 @@
   "description": "Sixteen voices summed into one green trace across a phosphor screen, while hundreds of tiny hexagons swing up and down in time with the bass, leaving dotted arcs behind them.",
   "palette": "phosphor",
   "init": "f0 = rand(1)\nf1 = rand(2)\nf2 = rand(3)",
-  "frame": "ease = 1 - pow(0.9, 60*dt)\nf0 = f0 + (sin(time*1 + 0)*bass_att - f0)*ease\nf1 = f1 + (sin(time*2 + 1)*bass_att - f1)*ease\nf2 = f2 + (sin(time*3 + 2)*bass_att - f2)*ease",
+  "frame": "clock = mod(time, 200*pi)\nease = 1 - pow(0.9, 60*dt)\nf0 = f0 + (sin(time*1 + 0)*bass_att - f0)*ease\nf1 = f1 + (sin(time*2 + 1)*bass_att - f1)*ease\nf2 = f2 + (sin(time*3 + 2)*bass_att - f2)*ease",
   "feedback": {
     "decay": 0.93,
     "zoom": 1.01
   },
-  "pixel": "rot = 0.003*(sin(rad*1 + time*1.00 + 0) + sin(rad*2 + time*1.13 + 1) + sin(rad*3 + time*1.26 + 2) + sin(rad*4 + time*1.39 + 3) + sin(rad*5 + time*1.52 + 4) + sin(rad*6 + time*1.65 + 5) + sin(rad*7 + time*1.78 + 6) + sin(rad*8 + time*1.91 + 7))",
+  "pixel": "rot = 0.003*(sin(rad*1 + clock*1.00 + 0) + sin(rad*2 + clock*1.13 + 1) + sin(rad*3 + clock*1.26 + 2) + sin(rad*4 + clock*1.39 + 3) + sin(rad*5 + clock*1.52 + 4) + sin(rad*6 + clock*1.65 + 5) + sin(rad*7 + clock*1.78 + 6) + sin(rad*8 + clock*1.91 + 7))",
   "layers": [
     {
       "type": "wave",

@@ -33,7 +33,7 @@ const PointUse &pointUse(const QString &type) {
         {"bars", {{"t", "i", "v", "v2"}, {"v", "r", "g", "b", "a"}}},
         {"shape",
          {{"t", "i", "v", "v2", "n", "count", "x", "y", "radius", "angle"},
-          {"x", "y", "radius", "angle", "r", "g", "b", "a", "r2", "g2", "b2", "a2"}}},
+          {"v", "x", "y", "radius", "angle", "r", "g", "b", "a", "r2", "g2", "b2", "a2"}}},
         {"terrain", {{"t", "i", "v"}, {}}},
         {"wireframe", {{"t", "i", "v", "count", "travel"}, {"x", "y", "z", "r", "g", "b", "a"}}},
         {"mesh", {{"t", "i", "v", "n", "count"}, {"x", "y", "z", "r", "g", "b", "a"}}},
@@ -226,13 +226,15 @@ const QHash<QString, QList<Field>> &allFields() {
         }},
         {"particles", {
             toggle("enabled", true), held(integer("count", 600, 16, 4000), 16, 4000), number("rate", 120, 0, 2000),
-            choice("emit", {"point", "wave", "bars", "edges", "screen"}),
+            choice("emit", {"point", "wave", "bars", "shape", "edges", "screen"}),
             number("x", 0, -2, 2), number("y", 0, -1, 1), number("area", 0, 0, 2), number("speed", 0.6, 0, 4),
             number("angle", 0, -3.1416, 3.1416), number("spread", 6.2832, 0, 6.2832),
             number("gravity", 0, -3, 3), number("drag", 0.4, -3, 6), number("flow", 0, 0, 2),
             number("field", 0, 0, 4), number("fieldScale", 1.5, 0.2, 8), number("fieldSpeed", 0.2, 0, 3),
             number("pull", 0, -6, 6), number("swirl", 0, -6, 6), choice("edge", {"none", "wrap", "bounce"}),
             held(number("life", 2, 0.1, 10), 0.05), held(number("size", 3, 0.5, 30), 0, 60), number("streak", 0, 0, 0.5),
+            held(number("depth", 0, 0, 4), 0), number("yaw", 0, -3.1416, 3.1416), number("pitch", 0, -1.5708, 1.5708),
+            number("roll", 0, -3.1416, 3.1416), held(number("distance", 3, 0.5, 20), 0.2), held(number("fog", 0.5, 0, 1), 0, 1),
             color("color", "palette(i)"), held(number("alpha", 1, 0, 1), 0, 1), blend("add"),
         }},
     };
@@ -1103,6 +1105,25 @@ const MashupParts &mashupParts() {
     return parts;
 }
 
+double trailGain(const CompiledPreset &preset) {
+    std::vector<double> values = preset.vars.values;
+    const auto set = [&](const QString &name, double value) {
+        if (const int slot = preset.vars.find(name); slot >= 0)
+            values[size_t(slot)] = value;
+    };
+    // The levels are measured against the music's own average, so 1 is normal.
+    QStringList levels{"bass", "mid", "treb", "vol"};
+    for (int band = 0; band < AudioFrame::Bands; ++band)
+        levels << bandInfo(band).name;
+    for (const QString &level : levels) {
+        set(level, 1);
+        set(level + "_att", 1);
+    }
+    const double decay = std::clamp(preset.feedback.num("decay", values), 0.0, 1.0);
+    const double zoom = preset.feedback.num("zoom", values);
+    return decay * zoom * zoom;
+}
+
 bool draws(const QJsonObject &json) {
     for (const QJsonValue &layer : json.value("layers").toArray()) {
         const QJsonValue enabled = layer.toObject().value("enabled");
@@ -1300,25 +1321,15 @@ void checkTopLevel(Compiler &compiler, const QJsonObject &json, const QString &n
 
 // A named palette, or a list of stops; the theme's colors if neither works.
 QStringList compilePalette(Compiler &compiler, const QJsonValue &palette) {
-    QStringList stops;
-    if (palette.isArray()) {
-        for (const auto &stop : palette.toArray())
-            stops << stop.toString().trimmed();
-    } else if (palette.isString() && palette.toString().contains(QRegularExpression("[#,]"))) {
-        for (const auto &stop : palette.toString().split(',', Qt::SkipEmptyParts))
-            stops << stop.trimmed();
-    } else {
-        const QString name = palette.isUndefined() ? QString("theme") : palette.toString();
-        stops = paletteStops(name);
-        if (stops.isEmpty()) {
-            // A warning, not an error: a preset naming a palette that has
-            // since been dropped still runs, in the theme's colors.
-            compiler.problem("palette",
-                             QString("Unknown palette '%1', so the theme's colors are used. Use one of: %2, or a list "
-                                     "of colors").arg(name, paletteNames().join(", ")),
-                             false);
-            stops = paletteStops("theme");
-        }
+    QStringList stops = presetPalette(QJsonObject{{"palette", palette}});
+    if (stops.isEmpty() && !palette.isArray()) {
+        // A warning, not an error: a preset naming a palette that has
+        // since been dropped still runs, in the theme's colors.
+        compiler.problem("palette",
+                         QString("Unknown palette '%1', so the theme's colors are used. Use one of: %2, or a list "
+                                 "of colors").arg(palette.toString(), paletteNames().join(", ")),
+                         false);
+        stops = paletteStops("theme");
     }
     for (const auto &stop : stops) {
         const bool literal = stop.startsWith('#') ? QColor(stop).isValid() : (stop == "white" || stop == "black");
@@ -1345,21 +1356,60 @@ void lintSolid(Compiler &compiler, const Block &layer, const QJsonObject &object
         compiler.problem(path + ".fill", "Fill colors the faces of a solid layer: turn on Solid", false);
 }
 
-// Particles born at the wave or the bars take their places from the layers
-// drawn before them, which are the ones in p.layers so far.
+// Whether a setting is 0 whatever the music does.
+bool stays0(const CompiledPreset &p, const Block &layer, const char *key) {
+    const auto setting = layer.numbers.constFind(key);
+    std::vector<double> scratch(size_t(p.vars.size()), 0.0);
+    return setting != layer.numbers.constEnd() && setting->isConstant() && setting->run(scratch) == 0;
+}
+
+// Whether a layer sheds no sparks whatever the music does: it is switched off,
+// or its opacity stays 0. A wave sheds them unseen, and a shape has other
+// opacities that can show.
+bool neverSheds(const CompiledPreset &p, const Block &layer) {
+    if (stays0(p, layer, "enabled"))
+        return true;
+    const expr::Program *code = layer.program("point");
+    return layer.type != "wave" && layer.type != "shape" && stays0(p, layer, "alpha") &&
+           !(code && code->assigns(p.vars.find("a")));
+}
+
+// Particles born at the wave, the bars or a shape take their places from the
+// layers drawn before them, which are the ones in p.layers so far.
 void lintBirthplace(Compiler &compiler, const CompiledPreset &p, const Block &layer, const QString &path) {
     if (layer.type != "particles")
         return;
     const QString origin = layer.choice("emit");
     const QStringList from = origin == "wave" ? QStringList{"wave", "wireframe", "mesh"}
-                             : origin == "bars" ? QStringList{"bars"}
+                             : origin == "bars" || origin == "shape" ? QStringList{origin}
                                                 : QStringList{};
-    if (!from.isEmpty() && std::none_of(p.layers.begin(), p.layers.end(),
-                                        [&](const Block &before) { return from.contains(before.type); }))
-        compiler.problem(path + ".emit", QString("Born at the %1, but no %2 layer comes before this one to be "
-                                                 "born at")
-                                             .arg(origin, from.join(" or ")),
-                         false);
+    if (from.isEmpty())
+        return;
+    bool any = false;
+    for (const Block &before : p.layers) {
+        if (!from.contains(before.type))
+            continue;
+        if (!neverSheds(p, before))
+            return;
+        any = true;
+    }
+    compiler.problem(path + ".emit",
+                     any ? QString("Born at the %1, but no layer before this one that it could be born at ever shows: "
+                                   "what doesn't show sheds no sparks, unless it is a wave with opacity 0")
+                               .arg(origin)
+                         : QString("Born at the %1, but no %2 layer comes before this one to be born at")
+                               .arg(origin, from.join(" or ")),
+                     false);
+}
+
+// The camera of a particle layer turns nothing while its sparks fly flat.
+void lintDepth(Compiler &compiler, const CompiledPreset &p, const Block &layer, const QJsonObject &object,
+               const QString &path) {
+    if (layer.type != "particles" || !stays0(p, layer, "depth"))
+        return;
+    for (const char *key : {"yaw", "pitch", "roll", "distance", "fog"})
+        if (object.contains(key))
+            compiler.problem(path + "." + key, "Only sparks with Depth are seen through a camera: set Depth", false);
 }
 
 // Outside a shape's copies, only the color and the point code are worked
@@ -1407,6 +1457,7 @@ void lintLayer(Compiler &compiler, const CompiledPreset &p, const Block &layer, 
                                              "no formula", false);
     lintSolid(compiler, layer, object, path);
     lintBirthplace(compiler, p, layer, path);
+    lintDepth(compiler, p, layer, object, path);
     lintPointNames(compiler, p, layer, path);
 }
 

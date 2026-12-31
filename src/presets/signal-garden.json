@@ -3,7 +3,7 @@
   "author": "Trance",
   "description": "A ring of bars seeding sparks into a field that turns with the treble, in your theme's colors.",
   "palette": "theme",
-  "frame": "spin = spin + dt*(0.18 + 1.2*treb_att)",
+  "frame": "spin = mod(spin + dt*(0.18 + 1.2*treb_att), tau)",
   "feedback": {
     "decay": 0.95,
     "zoom": 1.012,

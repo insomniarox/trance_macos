@@ -163,6 +163,24 @@ resting value + how much it moves * loudness
 for example `"zoom": "1.01 + 0.02*bass_att"`: a zoom of 1.03 on an ordinary
 bar, a little more on a hit, 1.01 in a pause.
 
+**When the music stops.** Every loudness falls to 0, and motion that is only
+multiplied by one falls to 0 with it: the picture freezes, or goes empty. It is
+easy to miss, because a preset is always tried with music on. A resting value
+is the first cure. Where that leaves too little moving, add a slow
+swell that is there only in silence:
+
+```json
+"frame": "idle = idle + (below(vol_att, 0.05) - idle)*min(1, dt*(vol_att < 0.05 ? 1.2 : 8))\nlow_s = min(low_att, 2) + idle*(0.45 + 0.45*sin(time*0.9))\nair_s = min(air_att, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 2))"
+```
+
+`idle` climbs to 1 within a few seconds of silence and drops as soon as the
+sound is back, and at 0 it adds nothing, so with music playing the picture is
+the one you made. The layers then read `low_s` and `air_s` instead of the
+loudness; give each range its own delay (the `- 2`) and the swell passes from
+one to the next. A quiet passage is not silence and doesn't set it off. To see
+it, pause the music and wait a few seconds, or render against a file that ends
+in silence with `--audio`.
+
 **Plain or smoothed.** The plain ones (`bass`) jump: use them for things
 that should flash, such as brightness or thickness. The smoothed ones
 (`bass_att`) glide: use them for things that should move, such as size,
@@ -230,6 +248,7 @@ Functions:
 | `rand()` `rand(n)` | A random number from 0 to 1, or 0 to `n`, new each time |
 | `noise(x)` `noise(x, y)` | A smooth random number from 0 to 1: nearby inputs give nearby results |
 | `length(x, y)` | Distance from the middle |
+| `palette_r(x)` `palette_g(x)` `palette_b(x)` | How much red, green and blue the [palette](#9-colors-and-palettes) has at `x`, each from 0 to 1 |
 | `tri(x)` | A triangle wave |
 
 Three shapes of formula cover most of what presets do:
@@ -425,7 +444,9 @@ waits in silence; add a small constant if the scene should move on anyway. The
 story starts over whenever the preset is chosen. The **State machine** filter
 in the preset list finds the presets made this way, and yours too: it looks in
 `frame` for a tank that fills by `dt` and is tested against a limit that
-decides what becomes of it. To see every stage, render a
+decides what becomes of it. A glide that is faster up than down
+(`e = e + (h - e)*min(1, dt*(h > e ? 20 : 5))`) is none: it is compared with
+where it is going, not with a limit. To see every stage, render a
 long run: `trance render my.json --seconds 60 --sheet 12`.
 
 **`pixel`** makes the motion different in different places. It runs on the
@@ -458,6 +479,13 @@ them, which they then hide. A smooth band of color, such as the stripes
 across a setting sun, is also best painted here over a plain disc: drawn as
 rows of lines it steps at the edges and flickers as the rows change.
 
+Flat pieces with hard edges, such as leaded glass, are drawn here too: work
+out how far the pixel is from the nearest edge, make it dark where that is
+close to 0, and give the rest a color by a fixed random number of the piece's
+own. Fold the angle first, `th = ang - k*sec` with
+`k = floor(ang/sec + 0.5)`, and one petal becomes a whole rose; Cathedral
+Glass is made this way, with no more than the bars and the dust as layers.
+
 The bloom and everything under Color are already in what it sees. A mask that
 looks for one exact color therefore breaks as soon as something beside it
 glows; work the mask out from `x` and `y` instead.
@@ -472,6 +500,36 @@ sharp edge.
 ```json
 "shade": "r = r*(1 + 0.3*sin(rad*8 - time))"
 ```
+
+**Keep big numbers out of `pixel` and `shade`.** Work out whatever moves or
+builds up in `frame`, keep it small there, and let `pixel` and `shade` read
+that. Those two run on the graphics card, which counts with about seven digits
+where `frame` has sixteen, and an Intel card's `sin` and `cos` return nonsense
+once the angle passes about 100,000. A preset held for hours, as a wallpaper
+can be, gets there: `sin(rad*5 - time*4)` in seven hours, and a phase that
+grows by 46 a second in 37 minutes. Then the picture tears into stripes.
+
+`mod` keeps a value small, and nothing jumps as long as it goes back by whole
+turns of everything that reads it:
+
+```json
+"frame": "spin = mod(spin + dt*(0.2 + 0.8*bass_att), tau)"
+```
+
+- **`tau` fits** where `spin` is read as it is or times a whole number:
+  `sin(ang + spin)`, `cos(spin*3)`, a layer's Angle.
+- **A fraction needs more turns.** `sin(spin*0.5)` needs `4*pi`, and
+  `sin(spin*0.8)` needs `10*pi`: the number times the fraction has to come out
+  at a whole number of `tau`.
+- **`noise(spin)` never comes round**, and a palette place does so every 1. If
+  something reads `spin` that way, let it run on, and give the card a copy of
+  its own: `turned = mod(spin, tau)`.
+- **A speed that differs from pixel to pixel**, as each twinkling star has its
+  own, can't be made small in `frame`. Put the `mod` round it on the spot:
+  `sin(mod(time*(1 + 3*own), tau))`.
+
+`time` itself is fine there at an ordinary pace: up to `time*1.5` it starts
+again from 0 before it gets that far.
 
 ## 6. Where things are on screen
 
@@ -594,6 +652,12 @@ Venation use `mid_att`). Lone small spots, such as the dots particles
 leave, are the first to feed themselves: they turn into points of pure red
 or blue that drift on long after the sparks have died. A little `drain`
 (0.004) ends them without thinning the larger growth much; Coral does this.
+What feeds the growth decides its pattern. Out of a ring of short strokes, an
+even `zoom` pulls straight rays while the strokes hold still, rows of dots when
+they come and go with the sound, and a branching labyrinth when each wanders
+sideways on its own (`th = th + 0.45*(noise(k*3.7, time*0.7) - 0.5)`). Noctiluca
+does the last, and lets the music move the ball in the middle instead of the
+strokes. It draws in white and colors the growth in `shade`.
 
 *Light flow* moves the picture along the contours of its own light, fastest
 where light gives way to dark, so the rims of bright shapes curl into veins
@@ -701,6 +765,31 @@ as it recedes, so they don't need it. Shapes are the exception: with
 several copies, every setting is worked out once per copy and may use them.
 A mesh's settings may use `n` and `count` the same way, its `t`, `i` and `v` not.
 
+### What a change of preset does with them
+
+When one preset takes over from another, what the old one draws turns into what
+the new one draws, by way of lines. A wave is a line already, a shape or a bar
+is its outline, and a wireframe or a terrain its rows, a mesh its edges, or its
+corners as dots, and vectors their strokes. The layers pair up like with like (first wave to first
+wave, first shape to first shape), and what is left over pairs up in the order of
+the list. So **the order of your layers decides what becomes what**: put the one
+that carries the picture first. Where one side has more pieces, the other's
+lines are cut into as many, and one wave breaks up into twelve triangles.
+Fills fade out before the lines set off and in once they are there.
+The lines are drawn over all of the old preset. So the rows, edges or strokes of
+a layer with a solid form, a shape or bars over it fade in as lines rather than
+jump in front. A wave doesn't wait: one that was behind a fill comes in front as
+the change begins.
+
+Particles go over as they are, a few at a time: the first particle layer takes on
+the sparks of the last preset's first, which sheds fewer and fewer meanwhile, and
+your gravity, pull and currents take hold of them from where they were. They
+don't count towards your `count`. What has no partner simply fades. In the *Gather*
+transition nothing pairs up: everything drawn breaks up into sparks, which
+settle where the new preset draws.
+
+To see it: `trance render "Iris Lattice" --then Aurora --blend 4 --seconds 11 --sheet 24`.
+
 ### Wave
 
 The sound drawn as a line. `"type": "wave"`.
@@ -756,6 +845,9 @@ each and on the first of the next, or a faint line joins them. And a line
 can't turn straight back on itself: the corner has no width there and the
 line vanishes, so a filled shape can't be made by going to and fro. Use a
 wireframe's `sheet` for that.
+
+A steep zigzag thins out in the same way. Give every peak two points instead of
+one, `y = (mod(floor(i/2), 2)*2 - 1)*height`, and it keeps its width.
 
 ### Bars
 
@@ -824,6 +916,26 @@ formula places them: `"x": "(t*2 - 1)*aspect"` spreads them across the
 screen, `"x": "0.5*cos(t*tau)"` with `"y": "0.5*sin(t*tau)"` rings them.
 Each copy also gets `v`, the spectrum at its place in the row, so
 `"radius": "0.03 + 0.1*v"` makes every copy answer a different pitch.
+
+A copy's color is worked out before its opacity, so *Center opacity* can read
+the center color in `r`, `g` and `b`, and *Rim opacity* those and the center's
+opacity in `a`, with the rim color in `r2`, `g2` and `b2`. That lets a color
+decide how solid it is: `"alpha": "smoothstep(0, 0.5, r - b)"` makes warm copies
+solid and cold ones clear, as in Thermochrome, and
+`"alpha": "0.3*r + 0.59*g + 0.11*b"` bright ones solid and dark ones clear,
+whatever the palette, as in Torsion.
+
+Copies laid one inside the other cover each other, so a clear one shows the
+bigger one behind it and never the background. To open it to the background,
+make it dark instead, since the background shows where the picture is dark:
+`r = r*a`, the same for `g` and `b`, then `a = 1` in the copy code. Torsion
+does this for center and rim, with stars behind.
+
+Particles with `"emit": "shape"` are born at its corners, more of them at the
+copies with a high `v`. The copy code may set `v` to choose who sheds:
+`v = choose(n, sub_att, low_att, lowmid_att, highmid_att, presence_att, air_att)`
+gives six copies a range each, and the loudest throws the most sparks. Put a
+shape that should keep its corners to itself after the particles.
 
 *Show the picture* fills the shape with the previous frame instead of a
 color. The shape becomes a window onto the feedback, and since the feedback
@@ -921,6 +1033,11 @@ kept* then only changes how fine the ground is:
 "point": "u = t*2 - 1; x = u*13; z = (1 - i)*20; y = -1 + smoothstep(0.2, 0.6, abs(u))*3*noise(u*7, travel)"
 ```
 
+Light that wanders over the ground comes from `noise` of `travel` plus a phase
+of its own. Add the phase and the light rolls toward you faster than the
+ground; take it away and the two can cancel out, so that the light seems to
+hang still.
+
 *Where is it seen from?*
 
 | In the editor | In the file | Default | Range | What it does |
@@ -985,9 +1102,13 @@ the rows stand still, so the code can count the points (`pt = 0` in `frame`,
 `col = mod(pt, bins)`, `row = int(pt/bins)` and `pt = pt + 1` in the point code)
 and give each block of them to another object. Set `a = 0` on the points round
 the edge of a block and put them on top of the block's own outer points, or a
-faded face joins it to the next. All the panes of a window in Matins are one
-sheet, and all its medallions another. For the faces alone, without their
+faded face joins it to the next. All the panes of a window can be one sheet
+that way, each turned to catch the light. For the faces alone, without their
 lines, use *Fill* with `"thickness": 0`: Paper Boat's paper is drawn that way.
+Basalt Canyon's 140 columns are one sheet as well, each a block of 6 by 5
+points. The faded seams are not drawn, so they cost no more than working out
+their points. Its lava is painted in `shade` on the same grid of hexagons: both
+find out which column a place belongs to by the same sum, so the banks fit.
 
 A face blends the colors of its corners, so faces that meet in a hard edge of
 color, as panes of glass do, each need four points of their own, on top of
@@ -999,18 +1120,25 @@ those two fall together it is drawn black. Faces are painted by the depth of
 their middles, so where a near wall and a far one almost meet, give each wall a
 layer of its own.
 
+A thick line ends square, so a stripe drawn as a line across a disc sticks
+out where the disc grows narrow. Cut the stripes into the disc's own sheet
+instead, as Synthwave Horizon does with its sun: rows on the upper and the
+lower edge of each stripe, every one as wide as the disc is at that height,
+and two rows on the same spot wherever the color changes.
+
 For a surface in color, such as metal or paper, use a `sheet` in `lines` with
 its rows closer together than they are thick, and set `r`, `g` and `b` in the
 point code. That code runs on the processor for every point, so keep it light:
-the nearly 6000 points Matins works out for each frame take about 1.5 ms.
+nearly 6000 points worked out for each frame take about 1.5 ms.
 
-The points of a wave, a wireframe or a mesh are worked out up to 64 at a time,
-which is what makes that many possible. Code that needs the point before it
-goes one by one instead, and takes up to twice as long: code that calls
-`rand()`, or reads a name before setting it in the same code. Two such names
-cost nothing extra: a counter (`pt = pt + 1`), and a sum that is only read after
-it is added to (`heard = heard + v`). `noise(i*50, time)` does for most of what
-`rand()` is wanted for.
+The points of a wave, bars, a wireframe or a mesh are worked out up to 64 at a time,
+which is what makes that many possible. Code that needs the point before it can
+too: of a counter (`pt = pt + 1`), a sum (`heard = heard + v`), a peak
+(`peak = max(peak, v)`) or a value held along a row (`held = t < 0.01 ? v : held`)
+only that one line goes point by point, and the rest stays together. So keep
+such lines short: what a name needs of itself at the point before is the slow
+part. `noise(i*50, time)` does for most of what `rand()` is wanted for, and
+holds still between frames.
 
 *How does it hear?*
 
@@ -1166,6 +1294,8 @@ can place, as on a wireframe, so a cube is a block and a sphere a cut stone.
 A light in front of a solid layer, such as a flame in a lantern, needs
 `"blend": "max"`. The black is painted again every frame, so light that is
 added never builds up over it, and goes dim above 60 frames a second.
+The same goes for a glow drawn half see-through with `over` on a sky that is
+painted solid every frame: use `max` there too.
 
 Particles with `"emit": "wave"` are born at its corners, so a mesh can shed
 sparks from where the sound pushes it.
@@ -1178,7 +1308,7 @@ Sparks. `"type": "particles"`.
 |---|---|---|---|---|
 | Most alive | `count` | 600 | 16 to 4000 | The most sparks alive at once |
 | Birth rate | `rate` | 120 | 0 to 2000 | Sparks born every second |
-| Born at | `emit` | `point` | | `point`, `wave`, `bars`, `edges` or `screen` |
+| Born at | `emit` | `point` | | `point`, `wave`, `bars`, `shape`, `edges` or `screen` |
 | X, Y | `x` `y` | 0 | | The birth point, and the point pull and swirl work around |
 | Birth area | `area` | 0 | 0 to 2 | How far from that point a spark may be born |
 | Speed | `speed` | 0.6 | 0 to 4 | How fast they set off, in screen-heights a second |
@@ -1196,6 +1326,12 @@ Sparks. `"type": "particles"`.
 | Lifetime | `life` | 2 | 0.1 to 10 | Seconds a spark lives |
 | Size | `size` | 3 | 0.5 to 30 | In pixels |
 | Streak | `streak` | 0 | 0 to 0.5 | Draws each as a line this many seconds long |
+| Depth | `depth` | 0 | 0 to 4 | How far the room they fly in goes, behind the picture and in front of it; 0 is flat |
+| Turn | `yaw` | 0 | | With *Depth*: turns the room about its upright axis |
+| Tip | `pitch` | 0 | -1.57 to 1.57 | With *Depth*: tips it toward you |
+| Roll | `roll` | 0 | | With *Depth*: turns the view itself |
+| Distance | `distance` | 3 | 0.5 to 20 | With *Depth*: how far away the camera stands |
+| Fog | `fog` | 0.5 | 0 to 1 | With *Depth*: how much the far sparks are dimmed |
 
 Particles have the most settings because they answer three separate
 questions.
@@ -1204,9 +1340,16 @@ questions.
 along the wave layers listed **before** this one, mostly where the sound is
 loudest, so the line seems to shed them (a wireframe counts: they come from
 its newest sample; so does a mesh, from its corners). `bars` puts them on the tips of the
-bars. `edges` starts them on the border heading for X, Y. `screen` is
+bars, and `shape` at the corners of the shapes listed before this one, every
+copy. `edges` starts them on the border heading for X, Y. `screen` is
 anywhere. *Birth rate* decides how many; tie it to the beat or to a range
 and the sparks become that instrument.
+
+What doesn't show sheds no sparks: a bar, a copy of a shape, or a point of a
+wireframe or a mesh with an opacity of 0. A wave is the exception. It sheds them
+unseen too, so a wave with *Opacity* 0 is a line of any form for sparks to come
+from, and a change of preset leaves it out instead of drawing it on the way.
+`check` warns when sparks have nothing to be born at but layers that never show.
 
 *What moves them?* Their own speed and direction at first. Then any of:
 *gravity* (rain, embers), *drag* (a puff that hangs in the air), *pull* and
@@ -1216,17 +1359,50 @@ the one that makes particles belong to the picture: at 1 a spark is moved
 exactly as the feedback moves the pixel under it, so sparks stream down the
 same tunnel and round the same whirlpools as everything else.
 
-*How long, and how do they look?* *Lifetime* and *Most alive* together cap
-how busy the layer gets: once that many are alive no more are born. Each
-spark fades as it ages. *Streak* draws a line back along the way it came,
-which turns dots into rain or tracer fire. In the color, `t` is the spark's
-age and `i` a random number it keeps for life, so `palette(i)` gives each
-its own color and `palette(t)` changes all of them as they age. `r`, `g` and
-`b` hold the color drawn where it was born, so `"color": "rgb(r, g, b)"`
-gives sparks born at a wave the wave's own color at that point: a line in
-six colors sheds sparks in six colors. Born at bars they take the tip's
-color, at a wireframe or a mesh that of the point there; born at a point,
-the edges or anywhere on the screen they are white.
+*How long, and how do they look?* *Lifetime* and *Most alive* together cap how
+busy the layer gets: once that many are alive no more are born. Each spark
+fades as it ages. *Streak* draws a line back along the way it came, which
+turns dots into rain or tracer fire. It knows only the spark's own speed: with
+*Speed* 0 and only *ride the flow* to move it, the line has no length and the
+spark is a dot. In the color, `t` is the spark's age and `i` a random number
+it keeps for life, so `palette(i)` gives each its own color and `palette(t)`
+changes all of them as they age. `r`, `g` and `b` hold the color drawn where
+it was born, so `"color": "rgb(r, g, b)"` gives sparks born at a wave the
+wave's own color at that point: a line in six colors sheds sparks in six
+colors. Born at bars they take the tip's color, at a wireframe or a mesh that
+of the point there, at a shape its outline's, or its fill's when it has no
+outline; born at a point, the edges or anywhere on the screen they
+are white.
+
+*Do they fly in space?* With *Depth* above 0 they do: in a room that goes that
+far behind the picture and in front of it, turns about X, Y and is seen through
+the camera a wireframe has. Near sparks are larger and pass faster, far ones
+sink into the *Fog*. Every setting keeps its meaning, with a third direction
+to work in:
+
+- `point` is a ball of *Birth area*, and *Spread* a cone instead of a fan.
+- A wave, bars and shapes lie in the picture's own plane. A wireframe and a
+  mesh give each spark the depth of the point it is born at.
+- `edges` and `screen` are at any depth.
+- *Swirl* goes round the upright axis, like a carousel, so *Tip* shows it as a
+  ring, and with *Pull* the ring holds together: `"swirl": 1.3, "pull": 2.2`.
+- *Ride the flow* moves a spark with the picture under it, as far away as it is.
+- *At the border* also counts the room's front and back wall.
+
+A **solid** mesh or wireframe listed before them hides the sparks behind it, so
+they can circle a planet, fall through a ring or sink behind hills. It needs
+*Solid* and `"blend": "over"`, as for hiding anything; what has no *Solid* hides
+none. Its outline is a little coarse, a few pixels on a 1080-line screen. Give
+the solid layer and the sparks the same *Distance*, or they don't move as one.
+
+Sparks keep to no path of their own: *Swirl* and *Pull* only bend their way. To
+have them run along something, lay a wireframe in `dots` on it with an opacity
+of 0.002, too faint to see but enough to shed sparks, and give them a short
+*Lifetime*, so they are gone before they stray. Toboggan's run down its slides
+that way.
+
+Depth pays where something shows it: an orbit, a turning camera, a solid in the
+middle. A round burst looks the same with it and without.
 
 ### Vectors
 
@@ -1295,6 +1471,21 @@ That loop is why nearly every color in a built-in preset is a
 - `palette(0.2)`, `palette(0.5)`, `palette(0.8)` on three layers gives them
   three colors that belong together.
 - `palette(i)` gives every spark its own.
+
+A color box takes `palette(...)`. Code, which works with one number at a time,
+takes the same color in three: `palette_r(0.3)`, `palette_g(0.3)` and
+`palette_b(0.3)`. In point code, `r = mix(r, palette_r(0.8), v)` and the same for
+`g` and `b` turns a line toward another of the palette's colors where it is loud.
+`shade` code can call them for every pixel, but a color that is the same all over
+the picture is worked out once in `frame` (`skyR = palette_r(0.1)`), as Monowire
+does with five.
+In `pixel` the palette can steer the flow: Litmus turns the picture one way where
+the palette is red and the other way where it is blue, so with another palette it
+moves differently as well.
+Trade Winds makes a wind of all three: red blows right, green up and to the left,
+blue down and to the left. In `point` code the palette can be a shape: Gamut sets
+each color where its hue points and ties them with threads, so another palette is
+another figure.
 
 A preset colored this way looks right under any palette, including the one
 picked for every preset in the settings. A preset with fixed `#` colors
@@ -1431,6 +1622,8 @@ detail for nothing.
 
 *Vignette*, *grain* and *scanlines* are the frame round the picture. A
 little vignette (0.4 to 0.6) holds the eye in the middle.
+Grain at 0 still leaves noise of a single step of brightness, too faint to
+see, which keeps dark gradients smooth. Glass mode goes without it.
 
 ## 12. Building one from nothing
 
@@ -1516,13 +1709,75 @@ preset is done. Every built-in preset was made in these same steps, and
 `trance show` prints any of them: Strata, Clockwork and Pendulum each have
 one layer for each of the six ranges.
 
+### Compiling a JSON from a mockup
+
+1. **Decompose and measure back-to-front**
+
+   List every distinct object in the image from the background forward and
+   estimate its coordinates in Trance’s screen space (y from -1 to 1, x from
+   -aspect to aspect). If a scene looks rich, it’s almost always because it’s
+   10–20 simple elements stacked cleanly, not one complicated layer.
+
+2. **Route each object to the right tool (not the closest-sounding one)**
+
+   Instead of forcing a shape or wireframe to do something it’s bad at, assign
+   each item from the list to the mechanism that handles it best:
+
+   - Crisp silhouettes, skies, water reflections, halos, or materials → `shade`
+     (exact per-pixel math and distance fields, zero smear).
+   - Rings, ripples, rain, ticks, orbits, or architectural light slits → `wave`
+     with `"shape": "custom"` and point code (using `a = 0` to lift the pen
+     between separate lines).
+   - True 3D perspective surfaces or faceted solids → `wireframe` (`solid: true`,
+     `fill`) or `mesh` with real lighting (`lightX/Y/Z`).
+   - Organic branching, smoke, or history → `feedback` (`zoom`, `blur`,
+     `sharpen`, high `decay`).
+
+3. **Set the feedback and blend rules before writing layers**
+
+   A long decay is the fastest way to turn a sharp mockup into fog. If the mockup
+   is crisp, lock `"zoom": 1.0` and `"decay": 0.35–0.48` right away. For
+   layers, default to `"blend": "max"` on glowing lines so they don't burn out
+   to flat white or get dimmer at 144 fps, and `"blend": "over"` on any solid 3D
+   geometry.
+
+4. **Build the `frame` block and wire the music**
+
+   Write the shared math once in `frame`:
+
+   - The silence-safe `idle` swell so the preset never freezes when the audio
+     stops.
+   - Capped narrow frequency bands (`sub_s`, `low_s`, `lmid_s`, `hmid_s`,
+     `pres_s`, `air_s`).
+   - `dt`-based accumulators (like `spin = spin + dt*(base + amount*low_s)`) so
+     rotation and drift speed up smoothly with the music without jittering or
+     jumping backwards.
+   - One frequency band per visual element, driving motion (radius, speed,
+     height, reach) rather than just brightness flicker.
+
+5. **Order the layers and check for engine traps**
+
+   - Order matters: Skies or backgrounds go before solid 3D layers so the solids
+     properly occlude them; particles go immediately after the wave or mesh they
+     emit from.
+   - Bloom vs. shade: Since `shade` runs after `post.bloom`, anything that needs
+     real glow goes in a `layers` entry, while anything painted in `shade` gets
+     its own mathematical halo (`0.005 / (abs(d) + 0.005)`).
+   - Naming hygiene: Don't give your own variables a name the engine already
+     uses. A feedback name (`sy`, `cx`, `rot`) changes that setting, and a point
+     name (`g2`, `a2`, `r2`) is overwritten by every layer. `trance check` warns
+     about a point name, but about a feedback name only if the file sets that
+     setting too.
+
 ## 13. When it looks wrong
 
 | What you see | Why | What to do |
 |---|---|---|
 | It burns out into flat patches | `add` light piling up on a long decay | Give the dense layers `"blend": "max"`, or lower `decay`, the layers' `alpha` or `bloom`; turn on `darkenCenter` if it is the middle. `trance render --json` reports `clipped`, the share at the top |
 | It stutters | Too much drawn a frame: a shape with hundreds of copies, many sides and a border, or copies far larger than the screen drawn over each other | `trance render --json` reports `ms` and `vertices` a frame; the built-ins stay under about 65000 vertices. Fewer copies or sides, or no border, cut vertices; smaller shapes cut the time. Point code run for thousands of points costs as well. To find what is slow, take out one layer at a time |
+| It is fine at first and tears into stripes after hours | An angle in `pixel` or `shade` has grown past what the graphics card can take | Keep it small in `frame` with `mod` ([section 5](#5-code-blocks)) |
 | It is nearly black | Decay too low for thin lines, or opacity tied to a range that is silent | Raise `decay` or `thickness`; give the opacity a resting value (`0.3 + 0.5*x`) |
+| It freezes when the music stops | All its motion is multiplied by a loudness, which is 0 in silence | Give it a resting value, or a swell for silence ([section 3](#3-listening-to-the-music)) |
 | It jitters | Motion driven by a plain loudness | Use the `_att` one |
 | It hardly reacts | The amounts are too small beside the resting values | Double the number in front of the loudness |
 | One layer sometimes leaps off the screen | A narrow range that was empty has just sounded | `min(range_att, 2)` |

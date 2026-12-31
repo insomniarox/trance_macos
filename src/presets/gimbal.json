@@ -1,7 +1,7 @@
 {
   "name": "Gimbal",
   "author": "Trance",
-  "description": "A solid copper ring of the last few seconds of the music turns round a cube that the sound pushes out at its corners. The ring is solid, so it hides the cube as it swings in front of it, and the cube's sparks fly off at every beat.",
+  "description": "A solid copper ring of the last few seconds of the music turns round a cube that the sound pushes out at its corners. The ring is solid, so it hides the cube as it swings in front of it, and the cube's sparks fly off at every beat, through the ring and out on both sides of it.",
   "palette": "copper",
   "feedback": {
     "decay": 0.84,
@@ -30,20 +30,6 @@
       "blend": "add"
     },
     {
-      "type": "particles",
-      "emit": "wave",
-      "count": 800,
-      "rate": "20 + 600*beat",
-      "speed": 0.5,
-      "drag": 0.6,
-      "life": 1.5,
-      "size": 2.5,
-      "streak": 0.04,
-      "color": "palette(0.8 + 0.1*i)",
-      "alpha": 0.8,
-      "blend": "add"
-    },
-    {
       "type": "wireframe",
       "form": "tube",
       "bins": 48,
@@ -64,6 +50,24 @@
       "solid": true,
       "blend": "over",
       "depth": 0.07
+    },
+    {
+      "type": "particles",
+      "emit": "point",
+      "area": 0.35,
+      "count": 800,
+      "rate": "40 + 1100*beat",
+      "speed": 0.5,
+      "drag": 0.6,
+      "life": 1.5,
+      "size": 3.2,
+      "streak": 0.04,
+      "color": "palette(0.8 + 0.1*i)",
+      "alpha": 0.8,
+      "blend": "add",
+      "depth": 1.5,
+      "distance": 3.5,
+      "fog": 0.4
     }
   ],
   "post": {

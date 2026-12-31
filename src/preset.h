@@ -158,12 +158,18 @@ const QList<std::pair<QString, QString>> &lightSettings();
 const QStringList &topLevelKeys();
 // What a mash-up takes from each preset it draws: the motion from one, what
 // is drawn from another, the colors and finish from a third, the
-// background from a fourth. Every top-level key but the name, author and
+// background from a fourth. A shade of the layers' own preset stands before
+// the third's. Every top-level key but the name, author and
 // description is in exactly one part, or a mash-up would drop it.
 struct MashupParts {
     QStringList motion, drawn, look, back;
 };
 const MashupParts &mashupParts();
+// How much of the picture's light is left a frame later, at a normal level
+// of music: what the fade leaves, times the area the zoom spreads it over.
+// Over 1 the trails gather light until the picture is one bright wash. An
+// estimate: a zoom set in pixel code isn't in it.
+double trailGain(const CompiledPreset &preset);
 QJsonObject blank(const QString &name);
 
 // What the browser sorts presets by. Both come from the preset itself, so

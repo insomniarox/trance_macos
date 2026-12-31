@@ -1,0 +1,71 @@
+{
+  "name": "Photon Ring",
+  "author": "Trance",
+  "description": "The disk of light round a black hole, drawn as twenty thin rings. Gravity bends the far side up over the top and a last circle of light clings to the hole. Each group of rings belongs to a range of the music, the rumble at the hole and the cymbals outside: a swelling runs round on its rings, and it stands out further and thicker the louder that range is.",
+  "palette": "magma",
+  "frame": "e0 = e0 + (min(sub, 2) - e0)*min(1, dt*(min(sub, 2) > e0 ? 24 : 5))\ne1 = e1 + (min(low, 2) - e1)*min(1, dt*(min(low, 2) > e1 ? 24 : 5))\ne2 = e2 + (min(lowmid, 2) - e2)*min(1, dt*(min(lowmid, 2) > e2 ? 24 : 5))\ne3 = e3 + (min(highmid, 2) - e3)*min(1, dt*(min(highmid, 2) > e3 ? 24 : 5))\ne4 = e4 + (min(presence, 2) - e4)*min(1, dt*(min(presence, 2) > e4 ? 24 : 5))\ne5 = e5 + (min(air, 2) - e5)*min(1, dt*(min(air, 2) > e5 ? 24 : 5))\no0 = o0 + dt*(2.00 + 1.0*e0)\no1 = o1 + dt*(1.75 + 0.9*e1)\no2 = o2 + dt*(1.50 + 0.8*e2)\no3 = o3 + dt*(1.25 + 0.7*e3)\no4 = o4 + dt*(1.00 + 0.6*e4)\no5 = o5 + dt*(0.75 + 0.5*e5)\ntilt = 1.24 + 0.09*sin(time*0.13)\nsa = sin(tilt)\nca = cos(tilt)\nroll2 = -0.22 + 0.12*sin(time*0.09)\ncr = cos(roll2)\nsr = sin(roll2)",
+  "feedback": {
+    "decay": 0.78,
+    "edge": "black",
+    "blur": 0.15
+  },
+  "layers": [
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 510,
+      "thickness": 3.8,
+      "color": "palette(0.58 - 0.33*sin((i - floor(i/102)*102 - 1)/99*tau + 0.7*sin((i - floor(i/102)*102 - 1)/99*tau)))",
+      "alpha": 1,
+      "blend": "max",
+      "point": "q = floor(i/102)\nring = q*4 + 0\nm = (i - q*102 - 1)/99*tau\nph = m + 0.7*sin(m)\nband6 = floor(ring*0.3)\nheard = choose(band6, e0, e1, e2, e3, e4, e5)\norbit = choose(band6, o0, o1, o2, o3, o4, o5)\nlobe = 0.5 + 0.5*cos(ph*choose(band6, 1, 2, 2, 3, 3, 4) - orbit + ring*0.25)\nlobe = lobe*lobe*(3 - 2*lobe)\nfar = 6.2*pow(1.088, ring)\nfar = far*(1 + 0.16*lobe*(heard - 0.3))\nc1 = sa*cos(ph)\nbend = 1 - 2/far\nca1 = 1 - (1 - c1)*bend\nb1 = far*sqrt(max(1 - ca1*ca1, 0)/bend)/sqrt(max(1 - c1*c1, 0.0001))\npx = b1*sin(ph)\npy = 0 - b1*cos(ph)*ca\npx = px*0.078\npy = py*0.078\nx = px*cr - py*sr\ny = px*sr + py*cr + 0.02\nnear = 0.5 - 0.5*sin(ph)\nsize = size*(0.75 + 1.5*lobe*heard*heard*0.6)*(0.7 + 0.5*near)\na = i - q*102 == 0 || i - q*102 == 101 ? 0 : (0.42 + 0.58*near)*(0.78 + 0.22*min(heard, 1))\nr = r*(0.75 + 0.7*lobe*heard)\ng = g*(0.75 + 0.7*lobe*heard)\nb = b*(0.75 + 0.7*lobe*heard)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 510,
+      "thickness": 3.8,
+      "color": "palette(0.58 - 0.33*sin((i - floor(i/102)*102 - 1)/99*tau + 0.7*sin((i - floor(i/102)*102 - 1)/99*tau)))",
+      "alpha": 1,
+      "blend": "max",
+      "point": "q = floor(i/102)\nring = q*4 + 1\nm = (i - q*102 - 1)/99*tau\nph = m + 0.7*sin(m)\nband6 = floor(ring*0.3)\nheard = choose(band6, e0, e1, e2, e3, e4, e5)\norbit = choose(band6, o0, o1, o2, o3, o4, o5)\nlobe = 0.5 + 0.5*cos(ph*choose(band6, 1, 2, 2, 3, 3, 4) - orbit + ring*0.25)\nlobe = lobe*lobe*(3 - 2*lobe)\nfar = 6.2*pow(1.088, ring)\nfar = far*(1 + 0.16*lobe*(heard - 0.3))\nc1 = sa*cos(ph)\nbend = 1 - 2/far\nca1 = 1 - (1 - c1)*bend\nb1 = far*sqrt(max(1 - ca1*ca1, 0)/bend)/sqrt(max(1 - c1*c1, 0.0001))\npx = b1*sin(ph)\npy = 0 - b1*cos(ph)*ca\npx = px*0.078\npy = py*0.078\nx = px*cr - py*sr\ny = px*sr + py*cr + 0.02\nnear = 0.5 - 0.5*sin(ph)\nsize = size*(0.75 + 1.5*lobe*heard*heard*0.6)*(0.7 + 0.5*near)\na = i - q*102 == 0 || i - q*102 == 101 ? 0 : (0.42 + 0.58*near)*(0.78 + 0.22*min(heard, 1))\nr = r*(0.75 + 0.7*lobe*heard)\ng = g*(0.75 + 0.7*lobe*heard)\nb = b*(0.75 + 0.7*lobe*heard)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 510,
+      "thickness": 3.8,
+      "color": "palette(0.58 - 0.33*sin((i - floor(i/102)*102 - 1)/99*tau + 0.7*sin((i - floor(i/102)*102 - 1)/99*tau)))",
+      "alpha": 1,
+      "blend": "max",
+      "point": "q = floor(i/102)\nring = q*4 + 2\nm = (i - q*102 - 1)/99*tau\nph = m + 0.7*sin(m)\nband6 = floor(ring*0.3)\nheard = choose(band6, e0, e1, e2, e3, e4, e5)\norbit = choose(band6, o0, o1, o2, o3, o4, o5)\nlobe = 0.5 + 0.5*cos(ph*choose(band6, 1, 2, 2, 3, 3, 4) - orbit + ring*0.25)\nlobe = lobe*lobe*(3 - 2*lobe)\nfar = 6.2*pow(1.088, ring)\nfar = far*(1 + 0.16*lobe*(heard - 0.3))\nc1 = sa*cos(ph)\nbend = 1 - 2/far\nca1 = 1 - (1 - c1)*bend\nb1 = far*sqrt(max(1 - ca1*ca1, 0)/bend)/sqrt(max(1 - c1*c1, 0.0001))\npx = b1*sin(ph)\npy = 0 - b1*cos(ph)*ca\npx = px*0.078\npy = py*0.078\nx = px*cr - py*sr\ny = px*sr + py*cr + 0.02\nnear = 0.5 - 0.5*sin(ph)\nsize = size*(0.75 + 1.5*lobe*heard*heard*0.6)*(0.7 + 0.5*near)\na = i - q*102 == 0 || i - q*102 == 101 ? 0 : (0.42 + 0.58*near)*(0.78 + 0.22*min(heard, 1))\nr = r*(0.75 + 0.7*lobe*heard)\ng = g*(0.75 + 0.7*lobe*heard)\nb = b*(0.75 + 0.7*lobe*heard)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 510,
+      "thickness": 3.8,
+      "color": "palette(0.58 - 0.33*sin((i - floor(i/102)*102 - 1)/99*tau + 0.7*sin((i - floor(i/102)*102 - 1)/99*tau)))",
+      "alpha": 1,
+      "blend": "max",
+      "point": "q = floor(i/102)\nring = q*4 + 3\nm = (i - q*102 - 1)/99*tau\nph = m + 0.7*sin(m)\nband6 = floor(ring*0.3)\nheard = choose(band6, e0, e1, e2, e3, e4, e5)\norbit = choose(band6, o0, o1, o2, o3, o4, o5)\nlobe = 0.5 + 0.5*cos(ph*choose(band6, 1, 2, 2, 3, 3, 4) - orbit + ring*0.25)\nlobe = lobe*lobe*(3 - 2*lobe)\nfar = 6.2*pow(1.088, ring)\nfar = far*(1 + 0.16*lobe*(heard - 0.3))\nc1 = sa*cos(ph)\nbend = 1 - 2/far\nca1 = 1 - (1 - c1)*bend\nb1 = far*sqrt(max(1 - ca1*ca1, 0)/bend)/sqrt(max(1 - c1*c1, 0.0001))\npx = b1*sin(ph)\npy = 0 - b1*cos(ph)*ca\npx = px*0.078\npy = py*0.078\nx = px*cr - py*sr\ny = px*sr + py*cr + 0.02\nnear = 0.5 - 0.5*sin(ph)\nsize = size*(0.75 + 1.5*lobe*heard*heard*0.6)*(0.7 + 0.5*near)\na = i - q*102 == 0 || i - q*102 == 101 ? 0 : (0.42 + 0.58*near)*(0.78 + 0.22*min(heard, 1))\nr = r*(0.75 + 0.7*lobe*heard)\ng = g*(0.75 + 0.7*lobe*heard)\nb = b*(0.75 + 0.7*lobe*heard)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 256,
+      "thickness": 2,
+      "color": "palette(0.62 - 0.2*sin(t*2*tau))",
+      "alpha": 1,
+      "blend": "max",
+      "point": "turn2 = floor(i/128)\nph = (i - turn2*128 - 1)/125*tau\nfar = 0.405 + 0.03*turn2 + 0.03*(1 + turn2)*(0.5 - 0.5*cos(ph))*(e0*0.6 + 0.4) \nx = far*sin(ph)*cr - far*cos(ph)*sr\ny = far*sin(ph)*sr + far*cos(ph)*cr + 0.02\nsize = size*(1.3 - 0.8*turn2)*(0.9 + 0.5*e0)\na = i - turn2*128 == 0 || i - turn2*128 == 127 ? 0 : (0.9 - 0.24*sin(ph))*(cos(ph) > 0 ? 1 : 1 + 0.8*cos(ph))"
+    }
+  ],
+  "post": {
+    "bloom": 0.7,
+    "bloomThreshold": 0.45,
+    "brightness": 1.25,
+    "vignette": 0.2
+  },
+  "shade": "gx = floor(x*17)\ngy = floor(y*17)\ndot2 = fract(sin(gx*12.9 + gy*78.2)*437.5)\nstar = above(dot2, 0.8)*exp(0 - sqr(length(x*17 - gx - 0.3 - 0.4*fract(dot2*37), y*17 - gy - 0.3 - 0.4*fract(dot2*91))*(9 + 40*(1 - dot2))))\nstar = star*above(length(x, y - 0.02), 0.41)*max(1 - lum*5, 0)*0.6\nr = r + star\ng = g + star*0.9\nb = b + star*0.95"
+}

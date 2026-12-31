@@ -1,0 +1,111 @@
+{
+  "name": "String Art",
+  "author": "Trance",
+  "description": "Straight threads run from nail to nail round the edge of the screen, and where they crowd together their crossings make curves that no thread has. The bass changes which nails the deep violet threads join, so their curves bend and fold. The mids do the same for a second set, whose curve, the eye in the middle, wears a faint halo as they sound. The cymbals fold a pale third and shake a little dust from its curve, and each set lights up with its sound.",
+  "palette": "ultraviolet",
+  "init": "ph0 = rand(6)\nph1 = rand(6)\nph2 = rand(6)",
+  "frame": "ph0 = ph0 + dt*(0.05 + 0.12*min(low_att, 2))\nph1 = ph1 - dt*(0.05 + 0.12*min(mid_att, 2))\nph2 = ph2 + dt*(0.06 + 0.16*min(treb_att, 2))\nbend0 = bend0 + (0.02 + 0.12*min(bass_att, 2) - bend0)*min(1, dt*12)\nbend1 = bend1 + (0.03 + 0.05*min(mid_att, 2) - bend1)*min(1, dt*7)\nbend2 = bend2 + (0.02 + 0.04*min(treb_att, 2) - bend2)*min(1, dt*7)\nlastx = 0\nlasty = 0\nheat = heat + (min(mid, 1.8)/1.8 - heat)*min(1, dt*(min(mid, 1.8)/1.8 > heat ? 30 : 5))",
+  "feedback": {
+    "decay": 0.6,
+    "edge": "black"
+  },
+  "layers": [
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 256,
+      "smooth": 0,
+      "thickness": 1.3,
+      "blend": "add",
+      "color": "palette(0.74)",
+      "alpha": "0.04 + 0.08*min(treb_att, 2)",
+      "point": "u = t*1.004\nax = aspect*0.985*clamp(4*abs(2*fract(u) - 1) - 2, -1, 1)\nay = 0.975*clamp(4*abs(2*fract(u + 0.75) - 1) - 2, -1, 1)\ns = u + 0.22 + bend2*sin(4*tau*u + ph2)\nbx = aspect*0.985*clamp(4*abs(2*fract(s) - 1) - 2, -1, 1)\nby = 0.975*clamp(4*abs(2*fract(s + 0.75) - 1) - 2, -1, 1)\nu = u + 0.002\ncx1 = aspect*0.985*clamp(4*abs(2*fract(u) - 1) - 2, -1, 1)\ncy1 = 0.975*clamp(4*abs(2*fract(u + 0.75) - 1) - 2, -1, 1)\ns = u + 0.22 + bend2*sin(4*tau*u + ph2)\nex = aspect*0.985*clamp(4*abs(2*fract(s) - 1) - 2, -1, 1)\ney = 0.975*clamp(4*abs(2*fract(s + 0.75) - 1) - 2, -1, 1)\nden = (bx - ax)*(ey - cy1) - (by - ay)*(ex - cx1)\nk = abs(den) < 0.00001 ? -1 : ((cx1 - ax)*(ey - cy1) - (cy1 - ay)*(ex - cx1))/den\nx = ax + (bx - ax)*clamp(k, 0, 1)\ny = ay + (by - ay)*clamp(k, 0, 1)\njump = length(x - lastx, y - lasty)\nlastx = x\nlasty = y\na = a*above(k, 0.01)*above(0.99, k)*above(0.24, jump)*above(i, 0)"
+    },
+    {
+      "type": "particles",
+      "emit": "wave",
+      "count": 400,
+      "rate": "30 + 130*min(treb, 2)",
+      "speed": 0.05,
+      "drag": 0.6,
+      "field": 0.12,
+      "fieldScale": 2,
+      "life": 1.8,
+      "size": "3.2 + 1.4*min(treb_att, 2)",
+      "blend": "add",
+      "alpha": 0.9,
+      "color": "palette(0.74 + 0.1*i)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 256,
+      "smooth": 0,
+      "thickness": 2,
+      "blend": "add",
+      "color": "palette(0.5)",
+      "alpha": "0.002 + 0.03*heat",
+      "point": "u = t*1.004\nax = aspect*0.985*clamp(4*abs(2*fract(u) - 1) - 2, -1, 1)\nay = 0.975*clamp(4*abs(2*fract(u + 0.75) - 1) - 2, -1, 1)\ns = u + 0.36 + bend1*sin(2*tau*u + ph1)\nbx = aspect*0.985*clamp(4*abs(2*fract(s) - 1) - 2, -1, 1)\nby = 0.975*clamp(4*abs(2*fract(s + 0.75) - 1) - 2, -1, 1)\nu = u + 0.002\ncx1 = aspect*0.985*clamp(4*abs(2*fract(u) - 1) - 2, -1, 1)\ncy1 = 0.975*clamp(4*abs(2*fract(u + 0.75) - 1) - 2, -1, 1)\ns = u + 0.36 + bend1*sin(2*tau*u + ph1)\nex = aspect*0.985*clamp(4*abs(2*fract(s) - 1) - 2, -1, 1)\ney = 0.975*clamp(4*abs(2*fract(s + 0.75) - 1) - 2, -1, 1)\nden = (bx - ax)*(ey - cy1) - (by - ay)*(ex - cx1)\nk = abs(den) < 0.00001 ? -1 : ((cx1 - ax)*(ey - cy1) - (cy1 - ay)*(ex - cx1))/den\nx = ax + (bx - ax)*clamp(k, 0, 1)\ny = ay + (by - ay)*clamp(k, 0, 1)\njump = length(x - lastx, y - lasty)\nlastx = x\nlasty = y\na = a*above(k, 0.01)*above(0.99, k)*above(0.24, jump)*above(i, 0)*smoothstep(0.95*aspect, 0.35*aspect, abs(x))\nsize = 0.68*(24 + 56*heat)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 256,
+      "smooth": 0,
+      "thickness": 2,
+      "blend": "add",
+      "color": "palette(0.5)",
+      "alpha": "0.004 + 0.06*heat",
+      "point": "u = t*1.004\nax = aspect*0.985*clamp(4*abs(2*fract(u) - 1) - 2, -1, 1)\nay = 0.975*clamp(4*abs(2*fract(u + 0.75) - 1) - 2, -1, 1)\ns = u + 0.36 + bend1*sin(2*tau*u + ph1)\nbx = aspect*0.985*clamp(4*abs(2*fract(s) - 1) - 2, -1, 1)\nby = 0.975*clamp(4*abs(2*fract(s + 0.75) - 1) - 2, -1, 1)\nu = u + 0.002\ncx1 = aspect*0.985*clamp(4*abs(2*fract(u) - 1) - 2, -1, 1)\ncy1 = 0.975*clamp(4*abs(2*fract(u + 0.75) - 1) - 2, -1, 1)\ns = u + 0.36 + bend1*sin(2*tau*u + ph1)\nex = aspect*0.985*clamp(4*abs(2*fract(s) - 1) - 2, -1, 1)\ney = 0.975*clamp(4*abs(2*fract(s + 0.75) - 1) - 2, -1, 1)\nden = (bx - ax)*(ey - cy1) - (by - ay)*(ex - cx1)\nk = abs(den) < 0.00001 ? -1 : ((cx1 - ax)*(ey - cy1) - (cy1 - ay)*(ex - cx1))/den\nx = ax + (bx - ax)*clamp(k, 0, 1)\ny = ay + (by - ay)*clamp(k, 0, 1)\njump = length(x - lastx, y - lasty)\nlastx = x\nlasty = y\na = a*above(k, 0.01)*above(0.99, k)*above(0.24, jump)*above(i, 0)*smoothstep(0.95*aspect, 0.35*aspect, abs(x))\nsize = 0.22*(24 + 56*heat)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 256,
+      "smooth": 0,
+      "thickness": "1.5 + 2*heat",
+      "blend": "add",
+      "color": "palette(0.8)",
+      "alpha": "0.04 + 0.16*heat",
+      "point": "u = t*1.004\nax = aspect*0.985*clamp(4*abs(2*fract(u) - 1) - 2, -1, 1)\nay = 0.975*clamp(4*abs(2*fract(u + 0.75) - 1) - 2, -1, 1)\ns = u + 0.36 + bend1*sin(2*tau*u + ph1)\nbx = aspect*0.985*clamp(4*abs(2*fract(s) - 1) - 2, -1, 1)\nby = 0.975*clamp(4*abs(2*fract(s + 0.75) - 1) - 2, -1, 1)\nu = u + 0.002\ncx1 = aspect*0.985*clamp(4*abs(2*fract(u) - 1) - 2, -1, 1)\ncy1 = 0.975*clamp(4*abs(2*fract(u + 0.75) - 1) - 2, -1, 1)\ns = u + 0.36 + bend1*sin(2*tau*u + ph1)\nex = aspect*0.985*clamp(4*abs(2*fract(s) - 1) - 2, -1, 1)\ney = 0.975*clamp(4*abs(2*fract(s + 0.75) - 1) - 2, -1, 1)\nden = (bx - ax)*(ey - cy1) - (by - ay)*(ex - cx1)\nk = abs(den) < 0.00001 ? -1 : ((cx1 - ax)*(ey - cy1) - (cy1 - ay)*(ex - cx1))/den\nx = ax + (bx - ax)*clamp(k, 0, 1)\ny = ay + (by - ay)*clamp(k, 0, 1)\njump = length(x - lastx, y - lasty)\nlastx = x\nlasty = y\na = a*above(k, 0.01)*above(0.99, k)*above(0.24, jump)*above(i, 0)*smoothstep(0.95*aspect, 0.35*aspect, abs(x))"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 256,
+      "smooth": 0.4,
+      "thickness": 1.6,
+      "blend": "add",
+      "color": "palette(0.4 + 0.05*sin(t*tau*2))",
+      "alpha": "0.2 + 0.22*min(bass_att, 2)",
+      "point": "k = floor(i/2)\nfar = mod(floor((i + 1)/2), 2)\nu = k/128\ns = u + far*(0.5 + bend0*sin(2*tau*u + ph0))\ns = s + 0.012*v*far\nx = aspect*0.985*clamp(4*abs(2*fract(s) - 1) - 2, -1, 1)\ny = 0.975*clamp(4*abs(2*fract(s + 0.75) - 1) - 2, -1, 1)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 256,
+      "smooth": 0.4,
+      "thickness": 1.4,
+      "blend": "add",
+      "color": "palette(0.52 + 0.05*sin(t*tau*2))",
+      "alpha": "0.2 + 0.22*min(mid_att, 2)",
+      "point": "k = floor(i/2)\nfar = mod(floor((i + 1)/2), 2)\nu = k/128\ns = u + far*(0.36 + bend1*sin(2*tau*u + ph1))\ns = s + 0.012*v*far\nx = aspect*0.985*clamp(4*abs(2*fract(s) - 1) - 2, -1, 1)\ny = 0.975*clamp(4*abs(2*fract(s + 0.75) - 1) - 2, -1, 1)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 256,
+      "smooth": 0.4,
+      "thickness": 1.3,
+      "blend": "add",
+      "color": "palette(0.74 + 0.05*sin(t*tau*2))",
+      "alpha": "0.2 + 0.22*min(treb_att, 2)",
+      "point": "k = floor(i/2)\nfar = mod(floor((i + 1)/2), 2)\nu = k/128\ns = u + far*(0.22 + bend2*sin(4*tau*u + ph2))\ns = s + 0.012*v*far\nx = aspect*0.985*clamp(4*abs(2*fract(s) - 1) - 2, -1, 1)\ny = 0.975*clamp(4*abs(2*fract(s + 0.75) - 1) - 2, -1, 1)"
+    }
+  ],
+  "post": {
+    "bloom": 0.5,
+    "bloomThreshold": 0.5,
+    "vignette": 0.2
+  }
+}

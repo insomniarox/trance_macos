@@ -3,6 +3,7 @@
   "author": "Trance",
   "description": "Light poured into a river in spate: a ring of sound sheds sparks that the current tears away, the whole picture swirling, stretching and rippling round a wandering center, with stars that flash only on the beat.",
   "palette": "acid",
+  "frame": "clock = mod(time, tau)",
   "feedback": {
     "decay": 0.92,
     "zoom": "1 + 0.04*sin(time*0.9)",
@@ -21,7 +22,7 @@
     "hueshift": 0.012,
     "edge": "mirror"
   },
-  "pixel": "zoom = zoom + 0.012*sin(rad*12 - time*3)\nrot = rot + 0.012*cos(ang*5 + time)\ndx = dx + 0.004*sin(y*20 + time*4)\ndy = dy + 0.004*cos(x*20 + time*3)",
+  "pixel": "zoom = zoom + 0.012*sin(rad*12 - clock*3)\nrot = rot + 0.012*cos(ang*5 + clock)\ndx = dx + 0.004*sin(y*20 + clock*4)\ndy = dy + 0.004*cos(x*20 + clock*3)",
   "layers": [
     {
       "type": "wave",

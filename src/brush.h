@@ -2,6 +2,7 @@
 
 #include <QString>
 #include <algorithm>
+#include <cmath>
 #include <vector>
 
 #include "mesh.h"
@@ -19,12 +20,39 @@ public:
     struct SheetPoint {
         float x, y, z, r, g, b, a;
     };
+    // How a layer in space is turned: about the upright axis (yaw), tipped
+    // toward the viewer (pitch), then rolled.
+    struct Turn {
+        float cy, sy, cp, sp, cr, sr;
+        Turn(float yaw, float pitch, float roll)
+            : cy(std::cos(yaw)), sy(std::sin(yaw)), cp(std::cos(pitch)), sp(std::sin(pitch)), cr(std::cos(roll)),
+              sr(std::sin(roll)) {}
+        void apply(const float p[3], float out[3]) const {
+            const float x1 = p[0] * cy + p[2] * sy, z1 = p[2] * cy - p[0] * sy;
+            const float y2 = p[1] * cp + z1 * sp, z2 = z1 * cp - p[1] * sp;
+            out[0] = x1 * cr - y2 * sr;
+            out[1] = x1 * sr + y2 * cr;
+            out[2] = z2;
+        }
+        // The other way: from as the camera sees it to where it is.
+        void undo(const float p[3], float out[3]) const {
+            const float x1 = p[0] * cr + p[1] * sr, y2 = p[1] * cr - p[0] * sr;
+            const float z1 = p[2] * cp + y2 * sp;
+            out[0] = x1 * cy - z1 * sy;
+            out[1] = y2 * cp - p[2] * sp;
+            out[2] = z1 * cy + x1 * sy;
+        }
+    };
     // The camera that puts a wireframe's sheet, or a mesh, on the screen.
     struct SheetView {
         float distance, size, x, y, fog, nearest, span;
         static constexpr float lens = 0.05f; // nearer than this is cut off
         bool shows(const SheetPoint &p) const { return distance + p.z >= lens; }
         Point project(const SheetPoint &p) const;
+        // Half the width of a dot at that depth: larger near the camera.
+        float dotHalf(float halfWidth, float z) const {
+            return halfWidth * 1.5f * std::min(4.f, distance / (distance + z));
+        }
         SheetPoint cut(const SheetPoint &a, const SheetPoint &b) const;
     };
     // How a solid layer's faces are painted: black, or with amount above 0 in

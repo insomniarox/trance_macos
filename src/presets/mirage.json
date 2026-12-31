@@ -3,13 +3,14 @@
   "author": "Trance",
   "description": "Heat over a desert floor. The sound lies along the horizon with its reflection hanging upside down beneath it, the air shivers over the ground, and motes of heat lift off the line and rise. The bass thickens the shimmer.",
   "palette": "mesa",
+  "frame": "clock = mod(time, tau)",
   "feedback": {
     "decay": 0.9,
     "dy": 0.0015,
     "blur": 0.2,
     "edge": "black"
   },
-  "pixel": "dx = dx + 0.0025*sin(y*70 + time*4)*(0.4 + 0.6*min(bass_att, 2))*smoothstep(0.3, -0.4, y)",
+  "pixel": "dx = dx + 0.0025*sin(y*70 + clock*4)*(0.4 + 0.6*min(bass_att, 2))*smoothstep(0.3, -0.4, y)",
   "background": {
     "style": "grid",
     "intensity": 0.3,

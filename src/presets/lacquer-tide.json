@@ -1,0 +1,66 @@
+{
+  "name": "Lacquer Tide",
+  "author": "Trance",
+  "description": "One bright line of sound across a pool of lacquer. The picture's own trail is the liquid: every sound strikes it, and what is left spreads up and down in bands of magenta, silver and teal that shine as the light moves over them.",
+  "palette": "lacquer",
+  "frame": "idle = idle + (below(vol_att, 0.05) - idle)*min(1, dt*(vol_att < 0.05 ? 1.2 : 8))\nsub_s = min(sub_att, 2) + idle*(0.4 + 0.4*sin(time*0.7))\nlow_s = min(low_att, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 1))\nmid_s = min(mid_att, 2) + idle*(0.4 + 0.4*sin(time*1.0 - 2))\nhigh_s = min(air_att, 2) + idle*(0.35 + 0.35*sin(time*1.2 - 3))\ndrift = drift + dt*(0.25 + 0.45*low_s)\nshine = shine + dt*(0.3 + 0.35*mid_s)",
+  "feedback": {
+    "zoom": "1.002 + 0.004*sub_s",
+    "sy": "1.008 + 0.006*low_s",
+    "lightFlow": "0.0015*sin(drift*0.25)",
+    "rippleFlow": "0.011 + 0.004*low_s",
+    "edge": "black",
+    "decay": 0.965,
+    "blur": 0.28,
+    "drain": 0.0035
+  },
+  "pixel": "dx = 0.0025*sin(y*5 + drift)\ndy = 0.0018*sign(y)*smoothstep(0.05, 0.5, abs(y))",
+  "layers": [
+    {
+      "type": "wave",
+      "blend": "max",
+      "alpha": 0.95,
+      "source": "mix",
+      "shape": "line",
+      "samples": 384,
+      "width": 1.95,
+      "scale": "0.22 + 0.16*mid_s",
+      "smooth": 0.2,
+      "thickness": "2.2 + 2.0*low",
+      "color": "white"
+    },
+    {
+      "type": "wave",
+      "blend": "max",
+      "alpha": "0.35 + 0.25*high_s",
+      "source": "mix",
+      "shape": "custom",
+      "samples": 256,
+      "smooth": 0.25,
+      "thickness": 1.2,
+      "color": "white",
+      "point": "x = (t*2 - 1)*aspect*0.95\ny = 0.12*sin(t*tau*3 + drift) + v*0.09"
+    },
+    {
+      "type": "vectors",
+      "blend": "add",
+      "alpha": "0.1 + 0.08*high_s",
+      "cols": 36,
+      "rows": 18,
+      "length": 1.6,
+      "thickness": 1.0,
+      "color": "palette(0.75)"
+    }
+  ],
+  "post": {
+    "colorize": 0.85,
+    "colorShift": "0.08*sin(drift*0.15)",
+    "colorCurve": 1.15,
+    "relief": "0.12 + 0.08*low_s",
+    "reliefAngle": "shine",
+    "rippleBend": "0.22 + 0.15*mid_s",
+    "bloom": "0.75 + 0.2*beat",
+    "bloomThreshold": 0.55,
+    "vignette": 0.5
+  }
+}

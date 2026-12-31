@@ -191,7 +191,8 @@ const QHash<QString, Entry> &entries() {
         {"shape.texZoom", {"Picture zoom", "How far into the picture that window looks. Above 1 is closer."}},
         {"shape.texAngle", {"Picture angle", "Turns the picture inside the shape."}},
         {"shape.code", {"Copy code", "Runs for every copy after its settings are worked out. May change x, y, "
-                                     "radius, angle, the center's r g b a and the rim's r2 g2 b2 a2. Your own "
+                                     "radius, angle, the center's r g b a and the rim's r2 g2 b2 a2, and v: "
+                                     "sparks born at the shape leave mostly where it is high. Your own "
                                      "variables from init and frame can be read; a name it makes is for this copy "
                                      "only."}},
 
@@ -316,8 +317,10 @@ const QHash<QString, Entry> &entries() {
         {"particles.count", {"Most alive", "The most sparks alive at once. No more are born until some die."}},
         {"particles.rate", {"Birth rate", "Sparks born every second. 50 + 2000*beat bursts on the beat."}},
         {"particles.emit", {"Born at", "point (at X, Y), wave (along the waves drawn before this layer, mostly where "
-                                       "they are loud, along a wireframe's newest sample, or at a mesh's corners), bars (on the tips of the bars), edges (the screen's border, "
-                                       "heading for X, Y) or screen (anywhere)."}},
+                                       "they are loud, along a wireframe's newest sample, or at a mesh's corners), "
+                                       "bars (on the tips of the bars), shape (at the corners of the shapes drawn "
+                                       "before this layer), edges (the screen's border, heading for X, Y) or screen "
+                                       "(anywhere). Only a wave sheds sparks at opacity 0."}},
         {"particles.x", {"X", "The birth point, and the point that pull and swirl work around."}},
         {"particles.y", {"Y", "The birth point, and the point that pull and swirl work around."}},
         {"particles.area", {"Birth area", "How far from the point a spark may be born."}},
@@ -335,12 +338,25 @@ const QHash<QString, Entry> &entries() {
         {"particles.fieldSpeed", {"Current change", "How fast the currents shift."}},
         {"particles.pull", {"Pull", "Draws them toward X, Y. Negative pushes them away; -3*beat scatters them on the "
                                     "beat."}},
-        {"particles.swirl", {"Swirl", "Swings them around X, Y. The sign sets which way."}},
+        {"particles.swirl", {"Swirl", "Swings them around X, Y. The sign sets which way. With Depth it goes round an "
+                                      "upright axis there, like a carousel."}},
         {"particles.edge", {"At the border", "none (they fly off), wrap (they come back on the other side) or bounce."}},
         {"particles.life", {"Lifetime", "Seconds a spark lives. Each gets a little more or less, and fades as it ages."}},
         {"particles.size", {"Size", "In pixels on a 1080-line screen."}},
         {"particles.streak", {"Streak", "Draws each as a line this many seconds long, back the way it came. 0 draws "
                                         "dots."}},
+        {"particles.depth", {"Depth", "Lets them fly in space: how far their room goes behind the picture and in front "
+                                      "of it. 0 is flat. A solid layer drawn before this one hides the sparks "
+                                      "behind it."}},
+        {"particles.yaw", {"Turn", "Turns their room about its upright axis, in radians. time*0.2 keeps it turning. "
+                                   "Needs Depth."}},
+        {"particles.pitch", {"Tip", "Tips their room toward you, in radians. 0 looks at it from the side, 1.57 from "
+                                    "straight above. Needs Depth."}},
+        {"particles.roll", {"Roll", "Turns the view itself, in radians, like tilting your head. Needs Depth."}},
+        {"particles.distance", {"Distance", "How far away the camera stands. Close makes near sparks loom and rush "
+                                            "past; far away flattens the room. Give it what the mesh they circle "
+                                            "has. Needs Depth."}},
+        {"particles.fog", {"Fog", "How much the far sparks are dimmed. 0 draws them all alike. Needs Depth."}},
         {"particles.color", {"Color", "A color, worked out for every spark: t is its age from 0 to 1, i a random number "
                                       "it keeps for life, v its speed, and r, g, b the color where it was born: "
                                       "rgb(r, g, b) gives sparks the color of the wave they come from."}},
@@ -373,7 +389,7 @@ const QHash<QString, Entry> &entries() {
         {"type.vectors", {"Vectors", "A grid of strokes showing which way the picture is flowing."}},
         {"type.mesh", {"Mesh", "A solid or a torus, its corners pushed out by the sound as it turns, see-through or "
                                "solid."}},
-        {"type.particles", {"Particles", "Sparks that can be born on a wave or the bars and ride the flow."}},
+        {"type.particles", {"Particles", "Sparks that can be born on a wave, the bars or a shape and ride the flow."}},
     };
     return all;
 }

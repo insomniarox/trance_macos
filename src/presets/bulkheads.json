@@ -1,0 +1,45 @@
+{
+  "name": "Bulkheads",
+  "author": "Trance",
+  "description": "Six blast doors stand one behind the other, each cut at its own angle, and a hot light burns behind the last. Every door listens to its own range of the music, the rumble at the front and the cymbals at the back, and its toothed halves slide as far apart as that range is loud. When all are wide open you look straight through to the light.",
+  "palette": [
+    "#07090c",
+    "#33424f",
+    "#8fa3b0",
+    "#dfe8ec",
+    "#ffd34a",
+    "#ff6a1f"
+  ],
+  "init": "tr = 1\ntg = 0.8\ntb = 0.3\nor2 = 1\nog2 = 0.4\nob2 = 0.1\nmr = 0.4\nmg = 0.5\nmb = 0.6",
+  "frame": "idle = idle + (below(vol_att, 0.05) - idle)*min(1, dt*(vol_att < 0.05 ? 1.2 : 8))\nh0 = min(sub, 2) + idle*(0.45 + 0.45*sin(time*0.9))\nh1 = min(low, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 1.05))\nh2 = min(lowmid, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 2.1))\nh3 = min(highmid, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 3.15))\nh4 = min(presence, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 4.2))\nh5 = min(air, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 5.25))\ne0 = e0 + (h0 - e0)*min(1, dt*(h0 > e0 ? 24 : 4))\ne1 = e1 + (h1 - e1)*min(1, dt*(h1 > e1 ? 24 : 4))\ne2 = e2 + (h2 - e2)*min(1, dt*(h2 > e2 ? 24 : 4))\ne3 = e3 + (h3 - e3)*min(1, dt*(h3 > e3 ? 24 : 4))\ne4 = e4 + (h4 - e4)*min(1, dt*(h4 > e4 ? 24 : 4))\ne5 = e5 + (h5 - e5)*min(1, dt*(h5 > e5 ? 24 : 4))\nw0 = 0.36 + 0.46*(e0*e0*0.55 - 0.15)\nw1 = 0.3 + 0.42*(e1*e1*0.55 - 0.15)\nw2 = 0.25 + 0.38*(e2*e2*0.55 - 0.15)\nw3 = 0.2 + 0.34*(e3*e3*0.55 - 0.15)\nw4 = 0.15 + 0.3*(e4*e4*0.55 - 0.15)\nw5 = 0.11 + 0.27*(e5*e5*0.55 - 0.15)\nglow = glow + (min(vol_att, 2) - glow)*min(1, dt*4)\nsway = sway + dt*(0.2 + 0.3*min(mid_att, 2))\nca0 = cos(1.571 + 0.10*sin(sway*0.31))\nsa0 = sin(1.571 + 0.10*sin(sway*0.31))\nca1 = cos(4.188 + -0.13*sin(sway*0.38))\nsa1 = sin(4.188 + -0.13*sin(sway*0.38))\nca2 = cos(5.759 + 0.16*sin(sway*0.45))\nsa2 = sin(5.759 + 0.16*sin(sway*0.45))\nca3 = cos(8.726 + -0.19*sin(sway*0.52))\nsa3 = sin(8.726 + -0.19*sin(sway*0.52))\nca4 = cos(10.297 + 0.22*sin(sway*0.59))\nsa4 = sin(10.297 + 0.22*sin(sway*0.59))\nca5 = cos(12.914 + -0.25*sin(sway*0.66))\nsa5 = sin(12.914 + -0.25*sin(sway*0.66))",
+  "feedback": {
+    "decay": 0.5,
+    "edge": "black"
+  },
+  "layers": [
+    {
+      "type": "shape",
+      "sides": 3,
+      "radius": 0,
+      "color": "palette(0.667)",
+      "alpha": 0,
+      "color2": "palette(0.833)",
+      "alpha2": 0,
+      "code": "tr = r\ntg = g\ntb = b\nor2 = r2\nog2 = g2\nob2 = b2"
+    },
+    {
+      "type": "shape",
+      "sides": 3,
+      "radius": 0,
+      "color": "palette(0.3)",
+      "alpha": 0,
+      "code": "mr = r\nmg = g\nmb = b"
+    }
+  ],
+  "post": {
+    "bloom": 0.5,
+    "bloomThreshold": 0.75,
+    "vignette": 0.3
+  },
+  "shade": "u0 = x*ca0 + y*sa0\nv0 = y*ca0 - x*sa0\nd0 = abs(u0 - 0.075*clamp(11*abs(fract(v0*0.95 + 0.25) - 0.5) - 2.75, -1, 1)) - w0\nu1 = x*ca1 + y*sa1\nv1 = y*ca1 - x*sa1\nd1 = abs(u1 - 0.069*clamp(11*abs(fract(v1*1.15 + 0.25) - 0.5) - 2.75, -1, 1)) - w1\nu2 = x*ca2 + y*sa2\nv2 = y*ca2 - x*sa2\nd2 = abs(u2 - 0.063*clamp(11*abs(fract(v2*1.35 + 0.25) - 0.5) - 2.75, -1, 1)) - w2\nu3 = x*ca3 + y*sa3\nv3 = y*ca3 - x*sa3\nd3 = abs(u3 - 0.057*clamp(11*abs(fract(v3*1.55 + 0.25) - 0.5) - 2.75, -1, 1)) - w3\nu4 = x*ca4 + y*sa4\nv4 = y*ca4 - x*sa4\nd4 = abs(u4 - 0.051*clamp(11*abs(fract(v4*1.75 + 0.25) - 0.5) - 2.75, -1, 1)) - w4\nu5 = x*ca5 + y*sa5\nv5 = y*ca5 - x*sa5\nd5 = abs(u5 - 0.045*clamp(11*abs(fract(v5*1.95 + 0.25) - 0.5) - 2.75, -1, 1)) - w5\nwhich = d0 > 0 ? 0 : d1 > 0 ? 1 : d2 > 0 ? 2 : d3 > 0 ? 3 : d4 > 0 ? 4 : d5 > 0 ? 5 : 6\nd = choose(which, d0, d1, d2, d3, d4, d5, 0)\nu = choose(which, u0, u1, u2, u3, u4, u5, 0)\nvv = choose(which, v0, v1, v2, v3, v4, v5, 0)\nfront = which < 1 ? 1 : 0 - max(d0, max(which > 1 ? d1 : -1, max(which > 2 ? d2 : -1, max(which > 3 ? d3 : -1, which > 4 ? d4 : -1))))\nshade2 = which > 5 ? 1 : 0.25 + 0.75*smoothstep(0, 0.16, front)\nside2 = u > 0 ? 1 : -1\nlit = 0.55 + 0.3*side2*choose(which, sa0, sa1, sa2, sa3, sa4, sa5, 0) - 0.12*side2*choose(which, ca0, ca1, ca2, ca3, ca4, ca5, 0)\ngrain2 = 0.8 + 0.4*noise(vv*2.5 + which*9, (u - side2*choose(which, w0, w1, w2, w3, w4, w5, 0))*70)\nseam = smoothstep(0.003, 0.009, abs(d - 0.105))*smoothstep(0.003, 0.009, abs(d - 0.32))*(d > 0.105 ? smoothstep(0.004, 0.01, abs(fract(vv*1.6 + 0.3*which) - 0.5)*0.6) : 1)\nrivet = d > 0.105 && d < 0.18 ? smoothstep(0.015, 0.009, length(fract(vv*8) - 0.5, (d - 0.14)*8)*0.12) : 0\nstripe = d > 0.014 && d < 0.09 && mod(which, 2) < 1 ? smoothstep(0.42, 0.5, abs(fract((vv + d*side2)*9) - 0.5)*2) : 0\nlip = smoothstep(0.012, 0.004, abs(d - 0.007))\ntone = lit*grain2*shade2*(0.35 + 0.65*seam)*(1 - 0.06*which) + 0.25*rivet*shade2 + 0.5*lip*shade2\nheard = choose(which, e0, e1, e2, e3, e4, e5, 0)\nwarm = exp(-max(d, 0)*26)*(0.35 + 0.7*heard)*shade2\nhazard = stripe*shade2*(0.5 + 0.4*heard)\nswirl = noise(x*2.1 + y*1.3 + 5, y*2.1 - x*1.3 - sway)*5\nfire = 0.5 + 0.22*sin(x*7 + y*3 + swirl + sway) + 0.16*sin(y*9 - x*5 - swirl*1.6 + sway*1.7) + 0.12*sin(x*15 + y*11 + swirl*2.4)\ncore = clamp(1.25 - rad*(1.5 - 0.25*glow) + 0.9*(fire - 0.5), 0, 1.3)\nwhite2 = smoothstep(0.75, 1.3, core)*0.8\nr = which > 5 ? mix(or2, tr, min(core, 1))*(0.25 + 0.8*core) + white2 : mr*tone + tr*hazard + or2*warm\ng = which > 5 ? mix(og2, tg, min(core, 1))*(0.25 + 0.8*core) + white2 : mg*tone + tg*hazard + og2*warm\nb = which > 5 ? mix(ob2, tb, min(core, 1))*(0.25 + 0.8*core) + white2 : mb*tone + tb*hazard + ob2*warm"
+}

@@ -748,7 +748,13 @@ bool Editor::write(const QJsonObject &preset, bool rename) {
                                               : tr("Saved %1 (%2)").arg(name, error);
     const bool renamed = name != m_name;
     if (preset != m_json) {
-        pushUndo({});
+        // The steps before belong to the new preset now. Undo that brought
+        // the old name back would have the next save rename its file.
+        for (QList<QJsonObject> *steps : {&m_undo, &m_redo})
+            for (QJsonObject &step : *steps) {
+                step["name"] = preset.value("name");
+                step.remove("author");
+            }
         m_json = preset;
         changed(Edited, false);
     }

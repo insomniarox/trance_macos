@@ -1,0 +1,161 @@
+{
+  "name": "Wildstyle",
+  "author": "Trance",
+  "description": "Six fat graffiti arrows wind over and under one another, each with a black outline, a shine and a block of shadow behind it. Every arrow belongs to one range of the sound, from the big low swoosh for the rumble to the short one for the cymbals, and shoots out as far as that range is loud. The kick drives the block shadow deeper.",
+  "palette": [
+    "#ff2e88",
+    "#ff8a00",
+    "#ffe600",
+    "#22e06a",
+    "#00c8ff",
+    "#7a3cff"
+  ],
+  "init": "e0 = 0.6\ne1 = 0.6\ne2 = 0.6\ne3 = 0.6\ne4 = 0.6\ne5 = 0.6\nkick = 0",
+  "frame": "kar = palette_r(0)\nkag = palette_g(0)\nkab = palette_b(0)\nkbr = palette_r(0.667)\nkbg = palette_g(0.667)\nkbb = palette_b(0.667)\nkcr = palette_r(0.833)\nkcg = palette_g(0.833)\nkcb = palette_b(0.833)\nidle = idle + (below(vol_att, 0.05) - idle)*min(1, dt*(vol_att < 0.05 ? 1.2 : 8))\nh0 = min(sub, 2) + idle*(0.45 + 0.45*sin(time*0.9))\nh1 = min(low, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 1.05))\nh2 = min(lowmid, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 2.1))\nh3 = min(highmid, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 3.15))\nh4 = min(presence, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 4.2))\nh5 = min(air, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 5.25))\ne0 = e0 + (h0 - e0)*min(1, dt*(h0 > e0 ? 28 : 5))\ne1 = e1 + (h1 - e1)*min(1, dt*(h1 > e1 ? 28 : 5))\ne2 = e2 + (h2 - e2)*min(1, dt*(h2 > e2 ? 28 : 5))\ne3 = e3 + (h3 - e3)*min(1, dt*(h3 > e3 ? 28 : 5))\ne4 = e4 + (h4 - e4)*min(1, dt*(h4 > e4 ? 28 : 5))\ne5 = e5 + (h5 - e5)*min(1, dt*(h5 > e5 ? 28 : 5))\nkick = max(kick*exp(-dt*6), beat*beat)\ndeep = 0.05 + 0.11*kick\nlen0 = 0.4 + 0.6*min(e0/1.6, 1)\nlen1 = 0.4 + 0.6*min(e1/1.6, 1)\nlen2 = 0.4 + 0.6*min(e2/1.6, 1)\nlen3 = 0.4 + 0.6*min(e3/1.6, 1)\nlen4 = 0.4 + 0.6*min(e4/1.6, 1)\nlen5 = 0.4 + 0.6*min(e5/1.6, 1)",
+  "feedback": {
+    "decay": 0.72,
+    "blur": 0.3,
+    "drain": 0.003,
+    "edge": "black"
+  },
+  "layers": [
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 240,
+      "smooth": 0,
+      "thickness": 10,
+      "blend": "over",
+      "color": "palette(0.67 + 0.12*(mod(i, 48) < 32 ? mod(i, 16)/16 : 1))",
+      "alpha": 1,
+      "point": "q = floor(i/16)\nj = i - 16*q\ndeck = floor(q/3)\npart = q - 3*deck\nback = (5 - deck)/5*deep\nhead = above(part, 1.5)\ns = (head ? 1 : clamp((j - 1)/13, 0, 1))*len4\nbx = -0.55 + s*(-0.15 + s*(-2.55 + s*2.0))\nby = -1.3 + s*(3.3 + s*(-3.6 + s*2.22))\nux = -0.05 + s*(-1.7 + s*2.0)\nuy = 1.1 + s*(-2.4 + s*2.22)\nul = max(length(ux, uy), 0.001)\nux = ux/ul\nuy = uy/ul\nwide = 0.85*(0.5 + 0.5*smoothstep(0, 0.45, s))*(0.92 + 0.12*e4)\nfan = floor(j/4)\njj = j - 4*fan\ntip = below(jj, 1.5)\nalong = head ? (tip ? 0.2805 : -0.03825 - 0.02975*abs(fan - 1.5)) : 0\nside = head ? (tip ? 0 : (fan - 1.5)*0.107666667) : (part*2 - 1)*0.05*wide\nsize = head ? (tip ? 1 : 68.0) : 80*wide\nx = (bx + ux*along - uy*side)*aspect/1.78 + back*0.8\ny = by + uy*along + ux*side - back\na = head ? above(jj, 0.5)*below(jj, 2.5) : above(j, 0.5)*below(j, 14.5)\nr = r*0.4\ng = g*0.4\nb = b*0.4"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 224,
+      "smooth": 0,
+      "thickness": 10,
+      "blend": "over",
+      "color": "palette(0.67 + 0.12*(i < 128 ? mod(i - 72, 28)/28 : i < 144 ? 1 : 0.4))",
+      "alpha": 1,
+      "point": "inner = above(i, 71.5)\ndrip = above(i, 171.5)\nshine = above(i, 143.5) - drip\nk = i - 72*inner\nk1 = above(k, 27.5)\nk2 = above(k, 55.5)\nhead = k2*below(i, 143.5)\ndrop = floor((i - 172)/13)\nj = drip ? i - 172 - 13*drop : shine ? i - 144 : k - 28*(k1 + k2)\nlast = drip ? 12 : head ? 15 : 27\nu = clamp((j - 1)/(last - 2), 0, 1)\ns = (drip ? choose(drop, 0.15459185, 0.424727109, 0.659436441, 0.808992633) : shine ? mix(0.12, 0.9, u) : head ? 1 : u)*len4\nbx = -0.55 + s*(-0.15 + s*(-2.55 + s*2.0))\nby = -1.3 + s*(3.3 + s*(-3.6 + s*2.22))\nux = -0.05 + s*(-1.7 + s*2.0)\nuy = 1.1 + s*(-2.4 + s*2.22)\nul = max(length(ux, uy), 0.001)\nux = ux/ul\nuy = uy/ul\nwide = 0.85*(0.5 + 0.5*smoothstep(0, 0.45, s))*(0.92 + 0.12*e4)\nfan = floor(j/4)\njj = j - 4*fan\ntip = below(jj, 1.5)\nalong = head ? (tip ? 0.2805 - 0.07225*inner : (0.045*inner - 0.045 - 0.035*abs(fan - 1.5))*0.85) : 0\nside = drip ? 0 : shine ? 0.056*wide : head ? (tip ? 0 : (fan - 1.5)/1.5*(0.19 - 0.06*inner)*0.85) : (k1*2 - 1)*(0.05 - 0.026*inner)*wide\nsize = drip ? 11 + 5*above(j, 10.5) : shine ? 9*wide : head ? (tip ? 1 : 68.0) : 80*wide\nfall = drip ? u*choose(drop, 0.179467912, 0.091900821, 0.145155918, 0.14239171)*(0.5 + 0.7*e4) + 0.03 : 0\nx = (bx + ux*along - uy*side)*aspect/1.78\ny = by + uy*along + ux*side - fall\nhide = head ? above(jj, 0.5)*below(jj, 2.5) : above(j, 0.5)*below(j, last - 0.5)\na = drip ? hide*above(len4, 0.45 + 0.1*drop) : hide\ntone = inner ? 1 : 0.05\nlift = shine ? 1 : drip || head ? 0 : inner*k1*0.28*smoothstep(0.98, 0.8, u)\nr = mix(r*tone, 1, lift)\ng = mix(g*tone, 1, lift)\nb = mix(b*tone, 1, lift)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 240,
+      "smooth": 0,
+      "thickness": 10,
+      "blend": "over",
+      "color": "palette(0.83 + 0.12*(mod(i, 48) < 32 ? mod(i, 16)/16 : 1))",
+      "alpha": 1,
+      "point": "q = floor(i/16)\nj = i - 16*q\ndeck = floor(q/3)\npart = q - 3*deck\nback = (5 - deck)/5*deep\nhead = above(part, 1.5)\ns = (head ? 1 : clamp((j - 1)/13, 0, 1))*len5\nbx = 1.25 + s*(-1.5 + s*(4.2 + s*-2.53))\nby = -1.3 + s*(2.7 + s*(-2.1 + s*0.82))\nux = -0.5 + s*(2.8 + s*-2.53)\nuy = 0.9 + s*(-1.4 + s*0.82)\nul = max(length(ux, uy), 0.001)\nux = ux/ul\nuy = uy/ul\nwide = 0.8*(0.5 + 0.5*smoothstep(0, 0.45, s))*(0.92 + 0.12*e5)\nfan = floor(j/4)\njj = j - 4*fan\ntip = below(jj, 1.5)\nalong = head ? (tip ? 0.264 : -0.036 - 0.028*abs(fan - 1.5)) : 0\nside = head ? (tip ? 0 : (fan - 1.5)*0.101333333) : (part*2 - 1)*0.05*wide\nsize = head ? (tip ? 1 : 64.0) : 80*wide\nx = (bx + ux*along - uy*side)*aspect/1.78 + back*0.8\ny = by + uy*along + ux*side - back\na = head ? above(jj, 0.5)*below(jj, 2.5) : above(j, 0.5)*below(j, 14.5)\nr = r*0.4\ng = g*0.4\nb = b*0.4"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 224,
+      "smooth": 0,
+      "thickness": 10,
+      "blend": "over",
+      "color": "palette(0.83 + 0.12*(i < 128 ? mod(i - 72, 28)/28 : i < 144 ? 1 : 0.4))",
+      "alpha": 1,
+      "point": "inner = above(i, 71.5)\ndrip = above(i, 171.5)\nshine = above(i, 143.5) - drip\nk = i - 72*inner\nk1 = above(k, 27.5)\nk2 = above(k, 55.5)\nhead = k2*below(i, 143.5)\ndrop = floor((i - 172)/13)\nj = drip ? i - 172 - 13*drop : shine ? i - 144 : k - 28*(k1 + k2)\nlast = drip ? 12 : head ? 15 : 27\nu = clamp((j - 1)/(last - 2), 0, 1)\ns = (drip ? choose(drop, 0.142464544, 0.367358733, 0.63901727, 0.854776715) : shine ? mix(0.12, 0.9, u) : head ? 1 : u)*len5\nbx = 1.25 + s*(-1.5 + s*(4.2 + s*-2.53))\nby = -1.3 + s*(2.7 + s*(-2.1 + s*0.82))\nux = -0.5 + s*(2.8 + s*-2.53)\nuy = 0.9 + s*(-1.4 + s*0.82)\nul = max(length(ux, uy), 0.001)\nux = ux/ul\nuy = uy/ul\nwide = 0.8*(0.5 + 0.5*smoothstep(0, 0.45, s))*(0.92 + 0.12*e5)\nfan = floor(j/4)\njj = j - 4*fan\ntip = below(jj, 1.5)\nalong = head ? (tip ? 0.264 - 0.068*inner : (0.045*inner - 0.045 - 0.035*abs(fan - 1.5))*0.8) : 0\nside = drip ? 0 : shine ? 0.056*wide : head ? (tip ? 0 : (fan - 1.5)/1.5*(0.19 - 0.06*inner)*0.8) : (k1*2 - 1)*(0.05 - 0.026*inner)*wide\nsize = drip ? 11 + 5*above(j, 10.5) : shine ? 9*wide : head ? (tip ? 1 : 64.0) : 80*wide\nfall = drip ? u*choose(drop, 0.102798944, 0.175297737, 0.080367031, 0.168889708)*(0.5 + 0.7*e5) + 0.03 : 0\nx = (bx + ux*along - uy*side)*aspect/1.78\ny = by + uy*along + ux*side - fall\nhide = head ? above(jj, 0.5)*below(jj, 2.5) : above(j, 0.5)*below(j, last - 0.5)\na = drip ? hide*above(len5, 0.45 + 0.1*drop) : hide\ntone = inner ? 1 : 0.05\nlift = shine ? 1 : drip || head ? 0 : inner*k1*0.28*smoothstep(0.98, 0.8, u)\nr = mix(r*tone, 1, lift)\ng = mix(g*tone, 1, lift)\nb = mix(b*tone, 1, lift)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 240,
+      "smooth": 0,
+      "thickness": 10,
+      "blend": "over",
+      "color": "palette(0.0 + 0.12*(mod(i, 48) < 32 ? mod(i, 16)/16 : 1))",
+      "alpha": 1,
+      "point": "q = floor(i/16)\nj = i - 16*q\ndeck = floor(q/3)\npart = q - 3*deck\nback = (5 - deck)/5*deep\nhead = above(part, 1.5)\ns = (head ? 1 : clamp((j - 1)/13, 0, 1))*len0\nbx = -2.0 + s*(3.3 + s*(-1.5 + s*0.95))\nby = -0.75 + s*(-0.75 + s*(4.65 + s*-3.77))\nux = 1.1 + s*(-1.0 + s*0.95)\nuy = -0.25 + s*(3.1 + s*-3.77)\nul = max(length(ux, uy), 0.001)\nux = ux/ul\nuy = uy/ul\nwide = 1.15*(0.5 + 0.5*smoothstep(0, 0.45, s))*(0.92 + 0.12*e0)\nfan = floor(j/4)\njj = j - 4*fan\ntip = below(jj, 1.5)\nalong = head ? (tip ? 0.3795 : -0.05175 - 0.04025*abs(fan - 1.5)) : 0\nside = head ? (tip ? 0 : (fan - 1.5)*0.145666667) : (part*2 - 1)*0.05*wide\nsize = head ? (tip ? 1 : 92.0) : 80*wide\nx = (bx + ux*along - uy*side)*aspect/1.78 + back*0.8\ny = by + uy*along + ux*side - back\na = head ? above(jj, 0.5)*below(jj, 2.5) : above(j, 0.5)*below(j, 14.5)\nr = r*0.4\ng = g*0.4\nb = b*0.4"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 224,
+      "smooth": 0,
+      "thickness": 10,
+      "blend": "over",
+      "color": "palette(0.0 + 0.12*(i < 128 ? mod(i - 72, 28)/28 : i < 144 ? 1 : 0.4))",
+      "alpha": 1,
+      "point": "inner = above(i, 71.5)\ndrip = above(i, 171.5)\nshine = above(i, 143.5) - drip\nk = i - 72*inner\nk1 = above(k, 27.5)\nk2 = above(k, 55.5)\nhead = k2*below(i, 143.5)\ndrop = floor((i - 172)/13)\nj = drip ? i - 172 - 13*drop : shine ? i - 144 : k - 28*(k1 + k2)\nlast = drip ? 12 : head ? 15 : 27\nu = clamp((j - 1)/(last - 2), 0, 1)\ns = (drip ? choose(drop, 0.2, 0.342464544, 0.567358733, 0.83901727) : shine ? mix(0.12, 0.9, u) : head ? 1 : u)*len0\nbx = -2.0 + s*(3.3 + s*(-1.5 + s*0.95))\nby = -0.75 + s*(-0.75 + s*(4.65 + s*-3.77))\nux = 1.1 + s*(-1.0 + s*0.95)\nuy = -0.25 + s*(3.1 + s*-3.77)\nul = max(length(ux, uy), 0.001)\nux = ux/ul\nuy = uy/ul\nwide = 1.15*(0.5 + 0.5*smoothstep(0, 0.45, s))*(0.92 + 0.12*e0)\nfan = floor(j/4)\njj = j - 4*fan\ntip = below(jj, 1.5)\nalong = head ? (tip ? 0.3795 - 0.09775*inner : (0.045*inner - 0.045 - 0.035*abs(fan - 1.5))*1.15) : 0\nside = drip ? 0 : shine ? 0.056*wide : head ? (tip ? 0 : (fan - 1.5)/1.5*(0.19 - 0.06*inner)*1.15) : (k1*2 - 1)*(0.05 - 0.026*inner)*wide\nsize = drip ? 11 + 5*above(j, 10.5) : shine ? 9*wide : head ? (tip ? 1 : 92.0) : 80*wide\nfall = drip ? u*choose(drop, 0.13, 0.103508193, 0.174935405, 0.080272371)*(0.5 + 0.7*e0) + 0.03 : 0\nx = (bx + ux*along - uy*side)*aspect/1.78\ny = by + uy*along + ux*side - fall\nhide = head ? above(jj, 0.5)*below(jj, 2.5) : above(j, 0.5)*below(j, last - 0.5)\na = drip ? hide*above(len0, 0.45 + 0.1*drop) : hide\ntone = inner ? 1 : 0.05\nlift = shine ? 1 : drip || head ? 0 : inner*k1*0.28*smoothstep(0.98, 0.8, u)\nr = mix(r*tone, 1, lift)\ng = mix(g*tone, 1, lift)\nb = mix(b*tone, 1, lift)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 240,
+      "smooth": 0,
+      "thickness": 10,
+      "blend": "over",
+      "color": "palette(0.5 + 0.12*(mod(i, 48) < 32 ? mod(i, 16)/16 : 1))",
+      "alpha": 1,
+      "point": "q = floor(i/16)\nj = i - 16*q\ndeck = floor(q/3)\npart = q - 3*deck\nback = (5 - deck)/5*deep\nhead = above(part, 1.5)\ns = (head ? 1 : clamp((j - 1)/13, 0, 1))*len3\nbx = 0.35 + s*(-0.75 + s*(3.75 + s*-2.1))\nby = 1.25 + s*(-3.15 + s*(2.55 + s*-0.03))\nux = -0.25 + s*(2.5 + s*-2.1)\nuy = -1.05 + s*(1.7 + s*-0.03)\nul = max(length(ux, uy), 0.001)\nux = ux/ul\nuy = uy/ul\nwide = 0.9*(0.5 + 0.5*smoothstep(0, 0.45, s))*(0.92 + 0.12*e3)\nfan = floor(j/4)\njj = j - 4*fan\ntip = below(jj, 1.5)\nalong = head ? (tip ? 0.297 : -0.0405 - 0.0315*abs(fan - 1.5)) : 0\nside = head ? (tip ? 0 : (fan - 1.5)*0.114) : (part*2 - 1)*0.05*wide\nsize = head ? (tip ? 1 : 72.0) : 80*wide\nx = (bx + ux*along - uy*side)*aspect/1.78 + back*0.8\ny = by + uy*along + ux*side - back\na = head ? above(jj, 0.5)*below(jj, 2.5) : above(j, 0.5)*below(j, 14.5)\nr = r*0.4\ng = g*0.4\nb = b*0.4"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 224,
+      "smooth": 0,
+      "thickness": 10,
+      "blend": "over",
+      "color": "palette(0.5 + 0.12*(i < 128 ? mod(i - 72, 28)/28 : i < 144 ? 1 : 0.4))",
+      "alpha": 1,
+      "point": "inner = above(i, 71.5)\ndrip = above(i, 171.5)\nshine = above(i, 143.5) - drip\nk = i - 72*inner\nk1 = above(k, 27.5)\nk2 = above(k, 55.5)\nhead = k2*below(i, 143.5)\ndrop = floor((i - 172)/13)\nj = drip ? i - 172 - 13*drop : shine ? i - 144 : k - 28*(k1 + k2)\nlast = drip ? 12 : head ? 15 : 27\nu = clamp((j - 1)/(last - 2), 0, 1)\ns = (drip ? choose(drop, 0.2084672, 0.459361495, 0.625210022, 0.754940765) : shine ? mix(0.12, 0.9, u) : head ? 1 : u)*len3\nbx = 0.35 + s*(-0.75 + s*(3.75 + s*-2.1))\nby = 1.25 + s*(-3.15 + s*(2.55 + s*-0.03))\nux = -0.25 + s*(2.5 + s*-2.1)\nuy = -1.05 + s*(1.7 + s*-0.03)\nul = max(length(ux, uy), 0.001)\nux = ux/ul\nuy = uy/ul\nwide = 0.9*(0.5 + 0.5*smoothstep(0, 0.45, s))*(0.92 + 0.12*e3)\nfan = floor(j/4)\njj = j - 4*fan\ntip = below(jj, 1.5)\nalong = head ? (tip ? 0.297 - 0.0765*inner : (0.045*inner - 0.045 - 0.035*abs(fan - 1.5))*0.9) : 0\nside = drip ? 0 : shine ? 0.056*wide : head ? (tip ? 0 : (fan - 1.5)/1.5*(0.19 - 0.06*inner)*0.9) : (k1*2 - 1)*(0.05 - 0.026*inner)*wide\nsize = drip ? 11 + 5*above(j, 10.5) : shine ? 9*wide : head ? (tip ? 1 : 72.0) : 80*wide\nfall = drip ? u*choose(drop, 0.116029225, 0.116411969, 0.167018794, 0.08079675)*(0.5 + 0.7*e3) + 0.03 : 0\nx = (bx + ux*along - uy*side)*aspect/1.78\ny = by + uy*along + ux*side - fall\nhide = head ? above(jj, 0.5)*below(jj, 2.5) : above(j, 0.5)*below(j, last - 0.5)\na = drip ? hide*above(len3, 0.45 + 0.1*drop) : hide\ntone = inner ? 1 : 0.05\nlift = shine ? 1 : drip || head ? 0 : inner*k1*0.28*smoothstep(0.98, 0.8, u)\nr = mix(r*tone, 1, lift)\ng = mix(g*tone, 1, lift)\nb = mix(b*tone, 1, lift)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 240,
+      "smooth": 0,
+      "thickness": 10,
+      "blend": "over",
+      "color": "palette(0.17 + 0.12*(mod(i, 48) < 32 ? mod(i, 16)/16 : 1))",
+      "alpha": 1,
+      "point": "q = floor(i/16)\nj = i - 16*q\ndeck = floor(q/3)\npart = q - 3*deck\nback = (5 - deck)/5*deep\nhead = above(part, 1.5)\ns = (head ? 1 : clamp((j - 1)/13, 0, 1))*len1\nbx = 2.0 + s*(-2.1 + s*(-1.2 + s*0.35))\nby = -0.1 + s*(-1.95 + s*(4.5 + s*-2.8))\nux = -0.7 + s*(-0.8 + s*0.35)\nuy = -0.65 + s*(3.0 + s*-2.8)\nul = max(length(ux, uy), 0.001)\nux = ux/ul\nuy = uy/ul\nwide = 1.05*(0.5 + 0.5*smoothstep(0, 0.45, s))*(0.92 + 0.12*e1)\nfan = floor(j/4)\njj = j - 4*fan\ntip = below(jj, 1.5)\nalong = head ? (tip ? 0.3465 : -0.04725 - 0.03675*abs(fan - 1.5)) : 0\nside = head ? (tip ? 0 : (fan - 1.5)*0.133) : (part*2 - 1)*0.05*wide\nsize = head ? (tip ? 1 : 84.0) : 80*wide\nx = (bx + ux*along - uy*side)*aspect/1.78 + back*0.8\ny = by + uy*along + ux*side - back\na = head ? above(jj, 0.5)*below(jj, 2.5) : above(j, 0.5)*below(j, 14.5)\nr = r*0.4\ng = g*0.4\nb = b*0.4"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 224,
+      "smooth": 0,
+      "thickness": 10,
+      "blend": "over",
+      "color": "palette(0.17 + 0.12*(i < 128 ? mod(i - 72, 28)/28 : i < 144 ? 1 : 0.4))",
+      "alpha": 1,
+      "point": "inner = above(i, 71.5)\ndrip = above(i, 171.5)\nshine = above(i, 143.5) - drip\nk = i - 72*inner\nk1 = above(k, 27.5)\nk2 = above(k, 55.5)\nhead = k2*below(i, 143.5)\ndrop = floor((i - 172)/13)\nj = drip ? i - 172 - 13*drop : shine ? i - 144 : k - 28*(k1 + k2)\nlast = drip ? 12 : head ? 15 : 27\nu = clamp((j - 1)/(last - 2), 0, 1)\ns = (drip ? choose(drop, 0.250488259, 0.38323507, 0.540000588, 0.782725801) : shine ? mix(0.12, 0.9, u) : head ? 1 : u)*len1\nbx = 2.0 + s*(-2.1 + s*(-1.2 + s*0.35))\nby = -0.1 + s*(-1.95 + s*(4.5 + s*-2.8))\nux = -0.7 + s*(-0.8 + s*0.35)\nuy = -0.65 + s*(3.0 + s*-2.8)\nul = max(length(ux, uy), 0.001)\nux = ux/ul\nuy = uy/ul\nwide = 1.05*(0.5 + 0.5*smoothstep(0, 0.45, s))*(0.92 + 0.12*e1)\nfan = floor(j/4)\njj = j - 4*fan\ntip = below(jj, 1.5)\nalong = head ? (tip ? 0.3465 - 0.08925*inner : (0.045*inner - 0.045 - 0.035*abs(fan - 1.5))*1.05) : 0\nside = drip ? 0 : shine ? 0.056*wide : head ? (tip ? 0 : (fan - 1.5)/1.5*(0.19 - 0.06*inner)*1.05) : (k1*2 - 1)*(0.05 - 0.026*inner)*wide\nsize = drip ? 11 + 5*above(j, 10.5) : shine ? 9*wide : head ? (tip ? 1 : 84.0) : 80*wide\nfall = drip ? u*choose(drop, 0.175464871, 0.102465723, 0.131238771, 0.155433073)*(0.5 + 0.7*e1) + 0.03 : 0\nx = (bx + ux*along - uy*side)*aspect/1.78\ny = by + uy*along + ux*side - fall\nhide = head ? above(jj, 0.5)*below(jj, 2.5) : above(j, 0.5)*below(j, last - 0.5)\na = drip ? hide*above(len1, 0.45 + 0.1*drop) : hide\ntone = inner ? 1 : 0.05\nlift = shine ? 1 : drip || head ? 0 : inner*k1*0.28*smoothstep(0.98, 0.8, u)\nr = mix(r*tone, 1, lift)\ng = mix(g*tone, 1, lift)\nb = mix(b*tone, 1, lift)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 240,
+      "smooth": 0,
+      "thickness": 10,
+      "blend": "over",
+      "color": "palette(0.33 + 0.12*(mod(i, 48) < 32 ? mod(i, 16)/16 : 1))",
+      "alpha": 1,
+      "point": "q = floor(i/16)\nj = i - 16*q\ndeck = floor(q/3)\npart = q - 3*deck\nback = (5 - deck)/5*deep\nhead = above(part, 1.5)\ns = (head ? 1 : clamp((j - 1)/13, 0, 1))*len2\nbx = -1.95 + s*(2.25 + s*(-0.45 + s*0.5))\nby = 0.35 + s*(1.8 + s*(-5.25 + s*3.45))\nux = 0.75 + s*(-0.3 + s*0.5)\nuy = 0.6 + s*(-3.5 + s*3.45)\nul = max(length(ux, uy), 0.001)\nux = ux/ul\nuy = uy/ul\nwide = 1.0*(0.5 + 0.5*smoothstep(0, 0.45, s))*(0.92 + 0.12*e2)\nfan = floor(j/4)\njj = j - 4*fan\ntip = below(jj, 1.5)\nalong = head ? (tip ? 0.33 : -0.045 - 0.035*abs(fan - 1.5)) : 0\nside = head ? (tip ? 0 : (fan - 1.5)*0.126666667) : (part*2 - 1)*0.05*wide\nsize = head ? (tip ? 1 : 80.0) : 80*wide\nx = (bx + ux*along - uy*side)*aspect/1.78 + back*0.8\ny = by + uy*along + ux*side - back\na = head ? above(jj, 0.5)*below(jj, 2.5) : above(j, 0.5)*below(j, 14.5)\nr = r*0.4\ng = g*0.4\nb = b*0.4"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 224,
+      "smooth": 0,
+      "thickness": 10,
+      "blend": "over",
+      "color": "palette(0.33 + 0.12*(i < 128 ? mod(i - 72, 28)/28 : i < 144 ? 1 : 0.4))",
+      "alpha": 1,
+      "point": "inner = above(i, 71.5)\ndrip = above(i, 171.5)\nshine = above(i, 143.5) - drip\nk = i - 72*inner\nk1 = above(k, 27.5)\nk2 = above(k, 55.5)\nhead = k2*below(i, 143.5)\ndrop = floor((i - 172)/13)\nj = drip ? i - 172 - 13*drop : shine ? i - 144 : k - 28*(k1 + k2)\nlast = drip ? 12 : head ? 15 : 27\nu = clamp((j - 1)/(last - 2), 0, 1)\ns = (drip ? choose(drop, 0.254557846, 0.439419196, 0.567805625, 0.74231615) : shine ? mix(0.12, 0.9, u) : head ? 1 : u)*len2\nbx = -1.95 + s*(2.25 + s*(-0.45 + s*0.5))\nby = 0.35 + s*(1.8 + s*(-5.25 + s*3.45))\nux = 0.75 + s*(-0.3 + s*0.5)\nuy = 0.6 + s*(-3.5 + s*3.45)\nul = max(length(ux, uy), 0.001)\nux = ux/ul\nuy = uy/ul\nwide = 1.0*(0.5 + 0.5*smoothstep(0, 0.45, s))*(0.92 + 0.12*e2)\nfan = floor(j/4)\njj = j - 4*fan\ntip = below(jj, 1.5)\nalong = head ? (tip ? 0.33 - 0.085*inner : (0.045*inner - 0.045 - 0.035*abs(fan - 1.5))*1.0) : 0\nside = drip ? 0 : shine ? 0.056*wide : head ? (tip ? 0 : (fan - 1.5)/1.5*(0.19 - 0.06*inner)*1.0) : (k1*2 - 1)*(0.05 - 0.026*inner)*wide\nsize = drip ? 11 + 5*above(j, 10.5) : shine ? 9*wide : head ? (tip ? 1 : 80.0) : 80*wide\nfall = drip ? u*choose(drop, 0.092159875, 0.179408412, 0.084033574, 0.158559843)*(0.5 + 0.7*e2) + 0.03 : 0\nx = (bx + ux*along - uy*side)*aspect/1.78\ny = by + uy*along + ux*side - fall\nhide = head ? above(jj, 0.5)*below(jj, 2.5) : above(j, 0.5)*below(j, last - 0.5)\na = drip ? hide*above(len2, 0.45 + 0.1*drop) : hide\ntone = inner ? 1 : 0.05\nlift = shine ? 1 : drip || head ? 0 : inner*k1*0.28*smoothstep(0.98, 0.8, u)\nr = mix(r*tone, 1, lift)\ng = mix(g*tone, 1, lift)\nb = mix(b*tone, 1, lift)"
+    }
+  ],
+  "post": {
+    "bloom": 0.25,
+    "bloomThreshold": 0.85,
+    "vignette": 0.35
+  },
+  "shade": "s1 = smoothstep(1.3, 0.1, length(x + 0.9, y - 0.2))\ns2 = smoothstep(1.2, 0.1, length(x - 0.6, y + 0.45))\ns3 = smoothstep(1.0, 0.1, length(x - 0.8, y - 0.9))\nhide = smoothstep(0.025, 0.0, lum)\nr = r + hide*0.2*(0.55 + 0.9*(s1*kbr + s2*kar + s3*kcr))\ng = g + hide*0.2*(0.5 + 0.9*(s1*kbg + s2*kag + s3*kcg))\nb = b + hide*0.2*(0.55 + 0.9*(s1*kbb + s2*kab + s3*kcb))"
+}

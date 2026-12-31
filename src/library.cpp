@@ -145,7 +145,7 @@ QString Library::slug(const QString &name) {
     return result.isEmpty() ? QString("preset") : result;
 }
 
-QString Library::save(const QJsonObject &preset, QString *error) {
+QString Library::save(const QJsonObject &preset, QString *error, const QString &replacing) {
     const QString name = preset.value("name").toString().trimmed();
     if (name.isEmpty()) {
         if (error)
@@ -164,7 +164,11 @@ QString Library::save(const QJsonObject &preset, QString *error) {
         // a preset that isn't it.
         const QString base = m_userDirectory + "/" + slug(name);
         path = base + ".json";
-        for (int n = 2; QFileInfo::exists(path); ++n)
+        const auto taken = [&] {
+            const QFileInfo file(path);
+            return file.exists() && (replacing.isEmpty() || file.absoluteFilePath() != replacing);
+        };
+        for (int n = 2; taken(); ++n)
             path = base + "-" + QString::number(n) + ".json";
     }
     QSaveFile file(path);

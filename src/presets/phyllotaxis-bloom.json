@@ -1,0 +1,52 @@
+{
+  "name": "Phyllotaxis Bloom",
+  "author": "Trance",
+  "description": "A sunflower head seen from right above, its seeds stacked over one another in spirals to the corners of the screen: a golden heart of ripe seeds, and green ones round it. Every seed is as large as its own note is loud, the low ones in the heart and the high ones at the rim. Pollen rises from the heart, thicker the more cymbals and air there are, and the bass blows it outward.",
+  "palette": "absinthe",
+  "init": "spin = 0\nheart = 0.4",
+  "frame": "spin = spin + dt*0.09\nheart = heart + (0.42 + 0.05*min(bass_att, 2) - heart)*min(1, dt*5)",
+  "feedback": {
+    "decay": 0.86
+  },
+  "layers": [
+    {
+      "type": "shape",
+      "sides": 4,
+      "instances": 420,
+      "blend": "over",
+      "color": "palette(0.42 - 0.05*min(v*(1 + t), 1) + 0.25*smoothstep(heart + 0.1, heart - 0.1, sqrt(t)))",
+      "alpha": 1,
+      "color2": "palette(0.27 - 0.04*min(v*(1 + t), 1) + 0.27*smoothstep(heart + 0.1, heart - 0.1, sqrt(t)))",
+      "alpha2": 1,
+      "code": "far = 2.08*sqrt((n + 0.5)/count)\nth = n*2.399963 + spin\nx = far*cos(th)\ny = far*sin(th)\nradius = 0.066 + 0.016*t + 0.1*(1 - exp(-1.5*v*(1 + 1.2*t)))\nangle = th + 0.7854",
+      "border": "palette(0.12 + 0.2*smoothstep(heart + 0.1, heart - 0.1, sqrt(t)))",
+      "borderAlpha": 0.9,
+      "borderWidth": 2
+    },
+    {
+      "type": "particles",
+      "emit": "point",
+      "x": 0,
+      "y": 0,
+      "area": 0.26,
+      "count": 700,
+      "rate": "30 + 110*min(treb_att, 2)",
+      "speed": "0.05 + 0.2*min(bass_att, 2)",
+      "spread": 6.28,
+      "drag": 0.9,
+      "swirl": 0.25,
+      "field": 0.25,
+      "fieldScale": 2,
+      "life": 2.6,
+      "size": 8,
+      "blend": "over",
+      "color": "rgb(1, 0.86 - 0.3*i, 0.3 - 0.2*i)",
+      "alpha": 1
+    }
+  ],
+  "post": {
+    "bloom": 0.35,
+    "bloomThreshold": 0.65,
+    "vignette": 0.35
+  }
+}

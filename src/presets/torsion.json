@@ -1,0 +1,41 @@
+{
+  "name": "Torsion",
+  "author": "Trance",
+  "description": "A shaft of glass frames, one inside the other from the edge of the screen to the middle. Bright frames are solid and dark ones clear, open to the stars outside, so light climbs the shaft in bands. The bass starts in the middle and swells one frame after another on its way out. While the music plays the shaft is wound up, tighter and tighter, until a hard beat lets go and it springs straight, swinging past and back.",
+  "palette": "lacquer",
+  "init": "charge = 0.3\nroll = rand(1)\nspin = rand(1.5)",
+  "frame": "idle = idle + (below(vol_att, 0.05) - idle)*min(1, dt*(vol_att < 0.05 ? 1.2 : 8))\ne0 = e0 + (min(sub, 2) + idle*(0.6 + 0.5*sin(time*0.8 + 0*1.9)) - e0)*min(1, dt*(min(sub, 2) > e0 ? 30 : 5))\ne1 = e1 + (min(low, 2) + idle*(0.6 + 0.5*sin(time*0.8 + 1*1.9)) - e1)*min(1, dt*(min(low, 2) > e1 ? 30 : 5))\nh0 = e0*0.7 + e1*0.3\nh1 = h1 + (h0 - h1)*min(1, dt*17)\nh2 = h2 + (h1 - h2)*min(1, dt*17)\nh3 = h3 + (h2 - h3)*min(1, dt*17)\nh4 = h4 + (h3 - h4)*min(1, dt*17)\nh5 = h5 + (h4 - h5)*min(1, dt*17)\nh6 = h6 + (h5 - h6)*min(1, dt*17)\nh7 = h7 + (h6 - h7)*min(1, dt*17)\ncharge = min(charge + dt*(0.015 + 0.08*min(vol_att, 2)), 1)\ngo = above(beat, 0.82)*above(charge, 0.999)\ncharge = go > 0.5 ? 0 : charge\npace = pace + dt*(70*(0.015 + 0.125*charge*charge - wind) - 3.2*pace)\nwind = wind + dt*pace\nroll = roll + dt*(0.05 + 0.1*min(mid_att, 2))\nspin = spin + dt*(0.03 + 0.05*min(treb_att, 2))",
+  "feedback": {
+    "decay": 0.3
+  },
+  "layers": [
+    {
+      "type": "shape",
+      "sides": 4,
+      "instances": 40,
+      "blend": "over",
+      "radius": "2.9*pow(0.905, n)*(1 + 0.13*mix(choose(7*(1 - t), h0, h1, h2, h3, h4, h5, h6, h7), choose(min(7*(1 - t) + 1, 7), h0, h1, h2, h3, h4, h5, h6, h7), fract(7*(1 - t))))",
+      "angle": "spin + wind*n",
+      "color": "palette(1.3*t - roll + 0.1)",
+      "color2": "palette(1.3*t - roll)",
+      "alpha": "smoothstep(0.08, 0.5, 0.3*r + 0.59*g + 0.11*b)",
+      "alpha2": "smoothstep(0.08, 0.5, 0.3*r2 + 0.59*g2 + 0.11*b2)",
+      "border": "palette(0.5 + 0.2*t)",
+      "borderAlpha": "0.9 - 0.6*min(0.3*r2 + 0.59*g2 + 0.11*b2, 1)",
+      "borderWidth": "1.5 + 2.5*(1 - t)",
+      "code": "r = r*a\ng = g*a\nb = b*a\nr2 = r2*a2\ng2 = g2*a2\nb2 = b2*a2\na = 1\na2 = 1"
+    }
+  ],
+  "background": {
+    "style": "stars",
+    "intensity": "1.1 + 0.4*min(treb_att, 1)",
+    "tint": 0.45,
+    "spread": 0.5,
+    "scale": 1.4
+  },
+  "post": {
+    "bloom": 0.35,
+    "bloomThreshold": 0.7,
+    "vignette": 0.35
+  }
+}

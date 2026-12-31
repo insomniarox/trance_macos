@@ -1,0 +1,85 @@
+{
+  "name": "Cathedral Glass",
+  "author": "Trance",
+  "description": "A rose window at night, twelve petals round a wheel, every pane its own piece of colored glass in black lead. Each ring of petals lights up with a range of its own, a lamp walks round behind the glass, and the spectrum stands on the rim.",
+  "palette": [
+    "#0a0818",
+    "#2145f2",
+    "#6b29e0",
+    "#d1299e",
+    "#eb1a24",
+    "#ff9e38",
+    "#ffe0b0"
+  ],
+  "frame": "idle = idle + (below(vol_att, 0.05) - idle)*min(1, dt*(vol_att < 0.05 ? 1.2 : 8))\nsub_s = min(sub_att, 2) + idle*(0.45 + 0.45*sin(time*0.8 - 0))\nlow_s = min(low_att, 2) + idle*(0.45 + 0.45*sin(time*0.8 - 1))\nlmid_s = min(lowmid_att, 2) + idle*(0.45 + 0.45*sin(time*0.8 - 2))\nhmid_s = min(highmid_att, 2) + idle*(0.45 + 0.45*sin(time*0.8 - 3))\npres_s = min(presence_att, 2) + idle*(0.45 + 0.45*sin(time*0.8 - 4))\nair_s = min(air_att, 2) + idle*(0.45 + 0.45*sin(time*0.8 - 5))\nlamp = lamp + dt*(0.35 + 0.4*hmid_s)",
+  "feedback": {
+    "zoom": 1.0,
+    "edge": "black",
+    "decay": 0.5,
+    "drain": 0.005
+  },
+  "layers": [
+    {
+      "type": "shape",
+      "blend": "add",
+      "sides": 48,
+      "instances": 3,
+      "radius": "1.02 + 0.09*n",
+      "alpha": 0,
+      "alpha2": 0,
+      "border": "palette(0.72)",
+      "borderAlpha": "0.2 + 0.05*n",
+      "borderWidth": 2
+    },
+    {
+      "type": "bars",
+      "blend": "max",
+      "alpha": 0.95,
+      "layout": "radial",
+      "count": 96,
+      "radius": 0.785,
+      "height": 0.26,
+      "gap": 0.22,
+      "angle": 1.5708,
+      "fade": 0.45,
+      "peaks": false,
+      "symmetric": true,
+      "color": "palette(0.143 + 0.571*fract(t*3))",
+      "point": "v = min(1, 0.2 + 1.8*v)*(0.45 + 0.55*pow(abs(cos(t*12*pi)), 1.5))*(0.75 + 0.5*fract(i*0.618))"
+    },
+    {
+      "type": "particles",
+      "blend": "add",
+      "alpha": 0.6,
+      "count": 160,
+      "rate": "18 + 50*beat",
+      "emit": "screen",
+      "speed": "0.03 + 0.03*air_s",
+      "drag": 0.5,
+      "field": 0.35,
+      "fieldScale": 1.6,
+      "fieldSpeed": 0.2,
+      "life": 5.5,
+      "size": "1.5 + 0.8*air_s",
+      "depth": 2.5,
+      "distance": 3.0,
+      "fog": 0.5,
+      "color": "palette(0.8)"
+    }
+  ],
+  "background": {
+    "style": "rays",
+    "intensity": "0.55 + 0.15*sub_s",
+    "tint": 0.45,
+    "spread": 0.3,
+    "scale": 1.2,
+    "speed": 0.3
+  },
+  "post": {
+    "bloom": "0.6 + 0.15*beat",
+    "bloomThreshold": 0.5,
+    "vignette": 0.6,
+    "grain": 0.02
+  },
+  "shade": "sec = tau/12\nk = floor(ang/sec + 0.5)\nth = ang - k*sec\nth2 = abs(th) - sec/2\nkb = floor(ang/sec)\np = rad*cos(th)\nq = rad*sin(th)\np2 = rad*cos(th2)\nq2 = rad*sin(th2)*sign(th)\nua = (p - 0.235)/0.125\nwa = q/0.056\nda = (abs(wa) - 1 + ua*ua)*0.056\nub = (p2 - 0.4)/0.2\nwb = q2/0.094\ndb = (abs(wb) - 1 + ub*ub)*0.094\nuc = (p - 0.6)/0.2\nwc = q/0.152\ndc = (abs(wc) - 1 + uc*uc)*0.152\nfam = rad < 0.115 ? 0 : da < 0 ? 1 : db < 0 ? 2 : dc < 0 ? 3 : rad > 0.5 ? 4 : 5\npu = choose(fam, 0, ua, ub, uc, 0, 0)\npw = choose(fam, 0, wa, wb, wc, 0, 0)\nid = choose(fam, k, k, kb, k, kb, kb)\nid = mod(id + 24, 12)\npet = above(fam, 0.5)*below(fam, 3.5)\ndia = abs(pu) + abs(pw)*0.9\nfid = pet*(above(pu, 0) + 2*above(dia, 0.58) + 4*above(pw, 0)) + (1 - pet)*(above(th, 0) + 2*above(rad, 0.7 + 0.25*abs(th2)))\nh1 = fract(sin(id*3.17 + fid*7.91 + fam*5.3)*437.5)\nh2 = fract(sin(id*9.7 + fid*4.13 + fam*2.9)*311.7)\nci = floor(choose(fam, 5.2, 3 + 1.99*h1, 1.7*h1, 5*h1, 2.4*h1, 2.5 + 2*h1))\nlit = 0.62 + 0.95*pow(0.5 + 0.5*cos(h2*tau - lamp), 2)\nlit = lit*(0.5 + 0.5*choose(fam, sub_s, low_s, lmid_s, hmid_s, air_s, pres_s))*(0.72 + 0.56*noise(x*17 + h1*9, y*17 + h2*9))\nseam = min(abs(rad - 0.115), min(abs(da), min(abs(db), abs(dc))))\nseam = min(seam, choose(fam, abs(rad*sin(th)), 9, 9, 9, min(abs(q2), abs(rad - 0.7 - 0.25*abs(th2))), abs(q2)))\nfine = pet*min(min(abs(pw), abs(pu))*0.07, abs(dia - 0.58)*0.07) + (1 - pet)*9\nlead = smoothstep(0.0045, 0.0085, seam)*(0.25 + 0.75*smoothstep(0.0008, 0.0028, fine))\nlead = lead*smoothstep(0.772, 0.764, rad)\ninside = smoothstep(0.785, 0.781, rad)\nglass = lit*lead*(1.3 - 0.45*rad)\nhot = 0.3*lead*smoothstep(1.05, 1.7, lit)\nhalo = exp(-(rad - 0.78)*7)*0.22*(1 - inside)*(0.5 + 0.5*sub_s)\nr = mix(r + halo*0.5, choose(ci, 0.13, 0.42, 0.82, 0.92, 1.00, 0.62)*glass + hot, inside)\ng = mix(g + halo*0.22, choose(ci, 0.27, 0.16, 0.16, 0.10, 0.62, 0.66)*glass + hot, inside)\nb = mix(b + halo*0.6, choose(ci, 0.95, 0.88, 0.62, 0.14, 0.22, 1.00)*glass + hot, inside)"
+}

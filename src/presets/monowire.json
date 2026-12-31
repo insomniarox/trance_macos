@@ -1,0 +1,52 @@
+{
+  "name": "Monowire",
+  "author": "Trance",
+  "description": "A tunnel of hexagons, cut through by a wire too thin to see. The cuts run slantwise and leave six slabs, from the rumble's to the cymbals', and each slab slides along its cuts as far as its range is loud, with the edges glowing where slab grinds on slab. The gaps between them open as the music builds, and at the widest a hard beat closes them and the wire comes through again at a new angle.",
+  "palette": [
+    "#050308",
+    "#4a0820",
+    "#ff1f3d",
+    "#ff8a1e",
+    "#fff0e0"
+  ],
+  "init": "charge = 0.35\ntilt = 0.5\nold = 0.5\nfront = 9\nopen = 0.3",
+  "frame": "bar = palette_r(0.0)\nbag = palette_g(0.0)\nbab = palette_b(0.0)\nder = palette_r(0.2)\ndeg = palette_g(0.2)\ndeb = palette_b(0.2)\nrer = palette_r(0.4)\nreg = palette_g(0.4)\nreb = palette_b(0.4)\nhor = palette_r(0.6)\nhog = palette_g(0.6)\nhob = palette_b(0.6)\nwhr = palette_r(0.8)\nwhg = palette_g(0.8)\nwhb = palette_b(0.8)\ngo = above(beat, 0.8)*above(charge, 0.999)\ncharge = go > 0.5 ? 0 : min(charge + dt*(0.02 + 0.09*min(vol_att, 2)), 1)\ne0 = e0 + (min(sub, 2) - e0)*min(1, dt*(min(sub, 2) > e0 ? 40 : 7))\ne1 = e1 + (min(low, 2) - e1)*min(1, dt*(min(low, 2) > e1 ? 40 : 7))\ne2 = e2 + (min(lowmid, 2) - e2)*min(1, dt*(min(lowmid, 2) > e2 ? 40 : 7))\ne3 = e3 + (min(highmid, 2) - e3)*min(1, dt*(min(highmid, 2) > e3 ? 40 : 7))\ne4 = e4 + (min(presence, 2) - e4)*min(1, dt*(min(presence, 2) > e4 ? 40 : 7))\ne5 = e5 + (min(air, 2) - e5)*min(1, dt*(min(air, 2) > e5 ? 40 : 7))\nold = go > 0.5 ? tilt : old\nnext = mod(tilt + 0.95 + 0.5*rand(1), 3.14159)\ntilt = go > 0.5 ? next : tilt\nfront = go > 0.5 ? -2.2 : min(front + dt*9, 9)\nopen = open + (0.02 + 0.13*charge*charge - open)*min(1, dt*(go > 0.5 || charge < 0.1 ? 16 : 3))\nfall = fall + dt*(0.1 + 0.16*min(bass_att, 2))\nturn = turn + dt*0.05\nseen = front > 2 ? tilt : old",
+  "feedback": {
+    "decay": 0.8
+  },
+  "layers": [
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 300,
+      "thickness": 1.5,
+      "blend": "max",
+      "color": "palette(0.8)",
+      "alpha": 0.35,
+      "point": "k = floor(i/60)\ns = (i - k*60)/59\njump = choose(k, e0, e1, e2, e3, e4) + choose(k, e1, e2, e3, e4, e5)\nacross = (k - 2)*(0.46 + open)\nalong = (s*2 - 1)*2.1\nx = 0 - across*sin(seen) + along*cos(seen)\ny = across*cos(seen) + along*sin(seen)\na = s == 0 || s == 1 ? 0 : a*clamp(jump - 0.9, 0, 1)*(front > 2 ? 1 : 0)\nsize = size*(0.5 + jump*0.6)"
+    },
+    {
+      "type": "particles",
+      "emit": "wave",
+      "count": 500,
+      "rate": "60 + 260*min(vol, 2)",
+      "speed": 0.5,
+      "angle": "seen",
+      "spread": 0.5,
+      "gravity": 0.6,
+      "drag": 1,
+      "life": 0.5,
+      "size": 2.4,
+      "streak": 0.05,
+      "color": "palette(0.8 - 0.3*t)",
+      "alpha": 0.9,
+      "blend": "add"
+    }
+  ],
+  "post": {
+    "bloom": 0.7,
+    "bloomThreshold": 0.4,
+    "vignette": 0.35
+  },
+  "shade": "co = cos(tilt)\nsi = sin(tilt)\nnew = below(x*co + y*si, front)\nco = new > 0.5 ? co : cos(old)\nsi = new > 0.5 ? si : sin(old)\np = y*co - x*si\nq = x*co + y*si\nstep2 = 0.46 + open\nk = clamp(floor(p/step2 + 3), 0, 5)\nloc = p - (k - 2.5)*step2\nheard = choose(k, e0, e1, e2, e3, e4, e5)\npush = (mod(k, 2) > 0.5 ? 1 : -1)*0.36*heard*(new > 0.5 ? min(1, front*0.5 + 0.4) : 1)\ninside = smoothstep(0.23, 0.226, abs(loc)*(k < 0.5 && loc < 0 || k > 4.5 && loc > 0 ? 0 : 1))\npp = (k - 2.5)*0.46 + loc\nqq = q - push\nix = qq*co - pp*si\niy = qq*si + pp*co\nct = cos(turn)\nst = sin(turn)\njx = abs(ix*ct - iy*st)\njy = abs(ix*st + iy*ct)\nhx = max(jx*0.866 + jy*0.5, jy)\ndep = log(max(hx, 0.004))*3.2 - fall\nn0 = floor(dep)\nf = fract(dep)\nmajor = mod(n0 + 600, 3) < 0.5 ? 1 : 0\npx = hx*0.31\nedge = min(f, 1 - f)*px\nwl = (0.0035 + 0.006*major)*(0.6 + 1.1*heard)*(0.4 + hx)\nline = smoothstep(wl + 0.002, wl, edge)\nhalo = exp(-edge/(0.02 + 0.03*hx))*(0.25 + 0.35*heard)\nwall = (0.35 + 0.65*(jy > jx*1.732*0.333 && jy >= jx*0.866 + jy*0.5 ? 1 : 0.55))*(0.35 + 0.65*f)*smoothstep(0.02, 0.6, hx)\nheat = exp(-abs(0.23 - abs(loc))*34)*(0.15 + 0.6*heard)\ncutline = exp(-sqr((abs(loc) - 0.226)*230))*(0.35 + 0.65*min(heard, 1.6))\nwire = new > 0.5 ? exp(-abs(q - front)*5) : 0\nwire = wire*exp(-abs(loc - 0.23)*40)*2\nr = r + inside*(bar + der*wall*(0.5 + 0.7*heard) + rer*halo*0.8 + (major > 0.5 ? whr : rer)*line*(0.55 + 0.45*heard) + hor*heat) + whr*cutline*inside + whr*wire\ng = g + inside*(bag + deg*wall*(0.5 + 0.7*heard) + reg*halo*0.8 + (major > 0.5 ? whg : reg)*line*(0.55 + 0.45*heard) + hog*heat) + whg*cutline*inside + whg*wire\nb = b + inside*(bab + deb*wall*(0.5 + 0.7*heard) + reb*halo*0.8 + (major > 0.5 ? whb : reb)*line*(0.55 + 0.45*heard) + hob*heat) + whb*cutline*inside + whb*wire"
+}

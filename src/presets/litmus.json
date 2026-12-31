@@ -1,0 +1,44 @@
+{
+  "name": "Litmus",
+  "author": "Trance",
+  "description": "Rings that turn by color: where the palette is red the light goes one way, where it is blue the other, and the arms are torn between them.",
+  "palette": "neon",
+  "init": "ph = 0\nturn = rand()*tau\nidle = 0",
+  "frame": "idle = idle + (below(vol_att, 0.05) - idle)*min(1, dt*(vol_att < 0.05 ? 1.2 : 8))\nlow_s = min(low_att, 2) + idle*(0.5 + 0.5*sin(time*0.9))\nmid_s = min(mid_att, 2) + idle*(0.5 + 0.5*sin(time*0.9 - 2))\nph = ph + dt*(0.15 + 0.35*mid_s)\nturn = turn + dt*0.12\nlean = (palette_r(0/8) - palette_b(0/8) + palette_r(1/8) - palette_b(1/8) + palette_r(2/8) - palette_b(2/8) + palette_r(3/8) - palette_b(3/8) + palette_r(4/8) - palette_b(4/8) + palette_r(5/8) - palette_b(5/8) + palette_r(6/8) - palette_b(6/8) + palette_r(7/8) - palette_b(7/8))/8\nswell = 0.35 + 0.65*low_s\nzoom = 1.004 + 0.012*beat",
+  "pixel": "u = 0.5 + 0.42*sin(rad*5 - ph + 0.5*sin(ang*3 + ph*0.3))\ntint = palette_r(u) - palette_b(u) - lean\nrot = 0.022*tint*swell/(0.35 + rad)",
+  "feedback": {
+    "decay": 0.97,
+    "drain": 0.002,
+    "blur": 0.08,
+    "edge": "black"
+  },
+  "layers": [
+    {
+      "type": "wave",
+      "source": "spectrum",
+      "shape": "custom",
+      "samples": 480,
+      "smooth": 0.3,
+      "thickness": 4,
+      "blend": "max",
+      "color": "white",
+      "point": "arm = floor(i/80)\nq = (i - arm*80)/79\nrad1 = 0.1 + 1.75*q\nth = turn + arm*tau/6\nx = rad1*cos(th)\ny = rad1*sin(th)\nan = atan2(y, x)\nu = 0.5 + 0.42*sin(rad1*5 - ph + 0.5*sin(an*3 + ph*0.3))\nr = palette_r(u)\ng = palette_g(u)\nb = palette_b(u)\nloud = choose(arm, sub_att, low_att, lowmid_att, highmid_att, presence_att, air_att)\na = (q > 0 && q < 1) ? clamp(0.12 + 0.5*loud, 0, 1) : 0\nsize = size*(0.5 + 0.8*min(loud, 2))"
+    },
+    {
+      "type": "particles",
+      "emit": "wave",
+      "count": 1500,
+      "rate": "150 + 900*beat",
+      "flow": 1,
+      "speed": 0.02,
+      "life": 3.5,
+      "size": 2.6,
+      "color": "rgb(r, g, b)",
+      "alpha": 0.9
+    }
+  ],
+  "post": {
+    "bloom": 0.8,
+    "vignette": 0.4
+  }
+}

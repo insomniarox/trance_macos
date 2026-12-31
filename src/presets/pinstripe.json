@@ -1,0 +1,111 @@
+{
+  "name": "Pinstripe",
+  "author": "Trance",
+  "description": "Brush strokes on the hood of a custom car, pulled freehand and the same on both sides, over candy paint full of metal flake. Six bundles of lines sweep out from the middle, one for each range of the sound, the rumble along the bottom and the bass along the top. As its range gets loud a bundle unrolls toward the edge of the screen and swells from hairlines to a full brush; when the sound falls off it rolls up into tight scrolls. The cymbals light the flake.",
+  "palette": [
+    "#1a0010",
+    "#7a0036",
+    "#ffffff",
+    "#ffc83a",
+    "#35e0d0",
+    "#ff7a2a"
+  ],
+  "init": "e0 = 0.6\ne1 = 0.6\ne2 = 0.6\ne3 = 0.6\ne4 = 0.6\ne5 = 0.6\nlamp = 0",
+  "frame": "kar = palette_r(0)\nkag = palette_g(0)\nkab = palette_b(0)\nkbr = palette_r(0.1667)\nkbg = palette_g(0.1667)\nkbb = palette_b(0.1667)\nkcr = palette_r(0.3333)\nkcg = palette_g(0.3333)\nkcb = palette_b(0.3333)\nkdr = palette_r(0.5)\nkdg = palette_g(0.5)\nkdb = palette_b(0.5)\nidle = idle + (below(vol_att, 0.05) - idle)*min(1, dt*(vol_att < 0.05 ? 1.2 : 8))\nh0 = min(sub, 2) + idle*(0.45 + 0.45*sin(time*0.9))\nh1 = min(low, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 1.05))\nh2 = min(lowmid, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 2.1))\nh3 = min(highmid, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 3.15))\nh4 = min(presence, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 4.2))\nh5 = min(air, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 5.25))\ne0 = e0 + (h0 - e0)*min(1, dt*(h0 > e0 ? 22 : 4.5))\ne1 = e1 + (h1 - e1)*min(1, dt*(h1 > e1 ? 22 : 4.5))\ne2 = e2 + (h2 - e2)*min(1, dt*(h2 > e2 ? 22 : 4.5))\ne3 = e3 + (h3 - e3)*min(1, dt*(h3 > e3 ? 22 : 4.5))\ne4 = e4 + (h4 - e4)*min(1, dt*(h4 > e4 ? 22 : 4.5))\ne5 = e5 + (h5 - e5)*min(1, dt*(h5 > e5 ? 22 : 4.5))\nlamp = lamp + dt*(0.25 + 0.3*min(vol_att, 2))\npx = 0\npy = 0",
+  "feedback": {
+    "decay": 0.6,
+    "blur": 0.25,
+    "edge": "black"
+  },
+  "layers": [
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 120,
+      "smooth": 0,
+      "thickness": 10,
+      "blend": "over",
+      "color": "palette(0.3333 + 0.1667*mod(floor(i/24), 2))",
+      "alpha": 1,
+      "point": "q = floor(i/24)\nu = clamp((mod(i, 24) - 1)/21, 0, 1)\nhigh = choose(q, 0.34, 0.26, 0.2, 0.26, 0.34)*(0.75 + 0.35*choose(q, e0, e2, e5, e3, e1))\nmid1 = choose(q, -0.72, -0.3, 0.0, 0.36, 0.76)\nx = 0\ny = mid1 + high*(u - 0.5)*(q < 2.5 ? -1 : 1)\nsize = 34*pow(u, 0.6)*pow(1 - u, 1.6)*(0.8 + 0.6*choose(q, e0, e2, e5, e3, e1))\na = above(mod(i, 24), 0.5)*below(mod(i, 24), 22.5)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 216,
+      "smooth": 0,
+      "thickness": 10,
+      "blend": "over",
+      "mirror": "x",
+      "color": "palette(0.5)",
+      "alpha": 1,
+      "point": "q = floor(i/54)\nj = mod(i, 54)\nu = clamp((j - 1)/51, 0, 1)\nhear = e0\nth = 0.1 + 1*(0.5*u*(1.5 - 0.35*hear) + (7 - 2.4*hear)*pow(u, 4))\ngo = below(j, 52)*above(j, 1.5)*2.75*(0.62 + 0.27*hear)*(1 - 0.15*q)/51\npx = j < 0.5 ? 0.02 : px + go*cos(th)\npy = j < 0.5 ? -0.93 + 1*0.07*q : py + go*sin(th)\nx = px*aspect/1.78\ny = py\nbelly = pow(u, 0.7)*pow(1 - u, 0.8)*2.1\ndrop = exp(-sqr((u - 0.985)/0.014))\nsize = 1.15*(2.4 + (4 + 15*hear)*belly*(1 - 0.13*q) + (4 + 9*hear)*drop)\na = above(j, 0.5)*below(j, 52.5)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 216,
+      "smooth": 0,
+      "thickness": 10,
+      "blend": "over",
+      "mirror": "x",
+      "color": "palette(0.6667)",
+      "alpha": 1,
+      "point": "q = floor(i/54)\nj = mod(i, 54)\nu = clamp((j - 1)/51, 0, 1)\nhear = e1\nth = -0.12 + -1*(0.5*u*(1.5 - 0.35*hear) + (7 - 2.4*hear)*pow(u, 4))\ngo = below(j, 52)*above(j, 1.5)*2.6*(0.62 + 0.27*hear)*(1 - 0.15*q)/51\npx = j < 0.5 ? 0.02 : px + go*cos(th)\npy = j < 0.5 ? 0.93 + -1*0.07*q : py + go*sin(th)\nx = px*aspect/1.78\ny = py\nbelly = pow(u, 0.7)*pow(1 - u, 0.8)*2.1\ndrop = exp(-sqr((u - 0.985)/0.014))\nsize = 1.1*(2.4 + (4 + 15*hear)*belly*(1 - 0.13*q) + (4 + 9*hear)*drop)\na = above(j, 0.5)*below(j, 52.5)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 216,
+      "smooth": 0,
+      "thickness": 10,
+      "blend": "over",
+      "mirror": "x",
+      "color": "palette(0.3333)",
+      "alpha": 1,
+      "point": "q = floor(i/54)\nj = mod(i, 54)\nu = clamp((j - 1)/51, 0, 1)\nhear = e2\nth = 0.75 + -1*(0.55*u*(1.5 - 0.35*hear) + (7 - 2.4*hear)*pow(u, 4))\ngo = below(j, 52)*above(j, 1.5)*2.3*(0.62 + 0.27*hear)*(1 - 0.15*q)/51\npx = j < 0.5 ? 0.02 : px + go*cos(th)\npy = j < 0.5 ? -0.62 + -1*0.07*q : py + go*sin(th)\nx = px*aspect/1.78\ny = py\nbelly = pow(u, 0.7)*pow(1 - u, 0.8)*2.1\ndrop = exp(-sqr((u - 0.985)/0.014))\nsize = 1*(2.4 + (4 + 15*hear)*belly*(1 - 0.13*q) + (4 + 9*hear)*drop)\na = above(j, 0.5)*below(j, 52.5)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 216,
+      "smooth": 0,
+      "thickness": 10,
+      "blend": "over",
+      "mirror": "x",
+      "color": "palette(0.8333)",
+      "alpha": 1,
+      "point": "q = floor(i/54)\nj = mod(i, 54)\nu = clamp((j - 1)/51, 0, 1)\nhear = e3\nth = -0.7 + 1*(0.6*u*(1.5 - 0.35*hear) + (7 - 2.4*hear)*pow(u, 4))\ngo = below(j, 52)*above(j, 1.5)*2.2*(0.62 + 0.27*hear)*(1 - 0.15*q)/51\npx = j < 0.5 ? 0.02 : px + go*cos(th)\npy = j < 0.5 ? 0.6 + 1*0.07*q : py + go*sin(th)\nx = px*aspect/1.78\ny = py\nbelly = pow(u, 0.7)*pow(1 - u, 0.8)*2.1\ndrop = exp(-sqr((u - 0.985)/0.014))\nsize = 1*(2.4 + (4 + 15*hear)*belly*(1 - 0.13*q) + (4 + 9*hear)*drop)\na = above(j, 0.5)*below(j, 52.5)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 216,
+      "smooth": 0,
+      "thickness": 10,
+      "blend": "over",
+      "mirror": "x",
+      "color": "palette(0.6667)",
+      "alpha": 1,
+      "point": "q = floor(i/54)\nj = mod(i, 54)\nu = clamp((j - 1)/51, 0, 1)\nhear = e4\nth = 0.2 + 1*(0.45*u*(1.5 - 0.35*hear) + (7 - 2.4*hear)*pow(u, 4))\ngo = below(j, 52)*above(j, 1.5)*2.0*(0.62 + 0.27*hear)*(1 - 0.15*q)/51\npx = j < 0.5 ? 0.02 : px + go*cos(th)\npy = j < 0.5 ? 0.1 + 1*0.07*q : py + go*sin(th)\nx = px*aspect/1.78\ny = py\nbelly = pow(u, 0.7)*pow(1 - u, 0.8)*2.1\ndrop = exp(-sqr((u - 0.985)/0.014))\nsize = 0.85*(2.4 + (4 + 15*hear)*belly*(1 - 0.13*q) + (4 + 9*hear)*drop)\na = above(j, 0.5)*below(j, 52.5)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 216,
+      "smooth": 0,
+      "thickness": 10,
+      "blend": "over",
+      "mirror": "x",
+      "color": "palette(0.5)",
+      "alpha": 1,
+      "point": "q = floor(i/54)\nj = mod(i, 54)\nu = clamp((j - 1)/51, 0, 1)\nhear = e5\nth = -0.2 + -1*(0.45*u*(1.5 - 0.35*hear) + (7 - 2.4*hear)*pow(u, 4))\ngo = below(j, 52)*above(j, 1.5)*2.0*(0.62 + 0.27*hear)*(1 - 0.15*q)/51\npx = j < 0.5 ? 0.02 : px + go*cos(th)\npy = j < 0.5 ? -0.1 + -1*0.07*q : py + go*sin(th)\nx = px*aspect/1.78\ny = py\nbelly = pow(u, 0.7)*pow(1 - u, 0.8)*2.1\ndrop = exp(-sqr((u - 0.985)/0.014))\nsize = 0.85*(2.4 + (4 + 15*hear)*belly*(1 - 0.13*q) + (4 + 9*hear)*drop)\na = above(j, 0.5)*below(j, 52.5)"
+    }
+  ],
+  "post": {
+    "bloom": 0.3,
+    "bloomThreshold": 0.8,
+    "vignette": 0.45
+  },
+  "shade": "gx = floor(x*150)\ngy = floor(y*150)\nh1 = fract(sin(gx*127.1 + gy*311.7)*4375.85)\nh2 = fract(sin(gx*269.5 + gy*183.3)*4375.85)\ngl = pow(0.5 + 0.5*cos(tau*h1 + mod(lamp*(2 + 3*h2), tau) + x*5), 24)\nfleck = smoothstep(0.42, 0.1, length(fract(x*150) - 0.3 - 0.4*h1, fract(y*150) - 0.3 - 0.4*h2))\nsheen = exp(-sqr((y - 0.45*sin(x*1.1 + 0.6 + 0.15*sin(lamp*0.5)) - 0.1)*2.2))\nsheen = sheen + 0.45*exp(-sqr((y + 0.75 + 0.2*x*x*0.4)*4))\nbody = 0.35 + 0.85*sheen\nfl = gl*fleck*(0.2 + 0.8*sheen)*(0.25 + 0.75*e5) + 0.12*fleck*h2*body\nhide = smoothstep(0.12, 0.0, lum)\nr = r + hide*(mix(kar, kbr, body) + 0.35*sheen*kbr + fl*mix(kcr, kdr, h2))\ng = g + hide*(mix(kag, kbg, body) + 0.35*sheen*kbg + fl*mix(kcg, kdg, h2)*0.8)\nb = b + hide*(mix(kab, kbb, body) + 0.35*sheen*kbb + fl*mix(kcb, kdb, h2)*0.9)"
+}

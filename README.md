@@ -24,9 +24,10 @@ Every preset can be changed while it runs. See them move on
 
 ![Sixteen presets built on the wireframe layer](docs/gallery-wireframes.jpg)
 
-- **250 presets** built in, changing on the beat. A change is not a cut: for
-  a few seconds both presets run on the one picture, and the wave of one
-  reshapes itself into the wave of the next. Search them, filter them by
+- **324 presets** built in, changing on the beat. A change is not a cut: for
+  a few seconds both presets run on the one picture, and what one draws
+  turns into what the next one does: a wave breaks up into triangles, bars
+  lie down as a landscape, sparks fly on. Search them, filter them by
   color or by what they are made of, gather them into lists of your own,
   and keep the changes to what matches.
 - **A layer for every part of the sound.** Besides bass, mid and treble,
@@ -36,10 +37,10 @@ Every preset can be changed while it runs. See them move on
   of lines, laid flat like a sea, rolled into a tube, spread into a ring or
   wrapped round a ball, folding from one form into another while a camera
   turns round it, or shaped by its own code into hills and a road running
-  to the horizon. 71 presets are built on it. Beside it, a mesh:
+  to the horizon. 84 presets are built on it. Beside it, a mesh:
   a cube, an octahedron, an icosahedron, a ball or a ring whose corners
   the sound pushes out as it plays, see-through, solid, or lit in color,
-  shedding sparks from its corners.
+  shedding sparks from its corners that can fly round behind it.
 - **Everything works on everything else.** Flow fields bend the picture,
   waves and bars throw particles, the particles ride the flow, and one
   palette colors all of it.
@@ -65,9 +66,9 @@ Every preset can be changed while it runs. See them move on
   desktop compositor that does the see-through part.
 - **Mash-ups and visitors.** `X` builds a new preset from parts of others,
   the motion from one, the layers from another, the look and the
-  background from two more; how bright it gets, and whether it is colored
-  by brightness, goes with the layers, so a mash-up is as balanced as the
-  presets it came from. Small extras drop in
+  background from two more; how bright it gets, whether it is colored by
+  brightness, and any shade code of their own go with the layers, so a
+  mash-up is as balanced as the presets it came from. Small extras drop in
   over any preset for a while: a comet, fireflies, a ripple on every kick.
 - **Track titles** from whatever player is running, in the corner or written
   into the picture for the flow to carry off.
@@ -87,9 +88,9 @@ Arch's own repositories:
 
 ```sh
 (cd "$(mktemp -d)" &&
-curl -fLO https://github.com/insomniarox/trance/releases/download/v0.5.2/trance-0.5.2-1-x86_64.pkg.tar.zst &&
-echo '3e514a04f3774ff0dd2f962728ad380798045ab3dec9ad5f27e2187b122737ab  trance-0.5.2-1-x86_64.pkg.tar.zst' | sha256sum --check --strict &&
-sudo pacman -U ./trance-0.5.2-1-x86_64.pkg.tar.zst)
+curl -fLO https://github.com/insomniarox/trance/releases/download/v0.5.4/trance-0.5.4-1-x86_64.pkg.tar.zst &&
+echo '3f4ecaa69ee5dfbdec03b1998ec31bd7fdd58d34eaaf69ebd93872874994ab59  trance-0.5.4-1-x86_64.pkg.tar.zst' | sha256sum --check --strict &&
+sudo pacman -U ./trance-0.5.4-1-x86_64.pkg.tar.zst)
 ```
 
 A package installed from a file isn't updated by `pacman -Syu`; come back
@@ -116,7 +117,7 @@ It needs:
 
 - Qt 6.8 or newer, with Qt Quick, Quick Controls and the Wayland platform
   plugin (on Arch: `qt6-base qt6-declarative qt6-wayland`, which Omarchy
-  already has), and a C++17 compiler with CMake 3.21 or newer and `make` to
+  already has), and a C++20 compiler with CMake 3.21 or newer and `make` to
   build it.
 - PipeWire (its library to build against, as `libpipewire-0.3-dev` or the
   like, and its `pw-dump` tool), which is how it hears the music. Most
@@ -320,14 +321,9 @@ browsing stays quick.
 
 Nothing is written over the picture unless you ask for it. Preset names on
 a change are off by default (Settings > On screen), and `D` brings up a
-debug overlay, small and see-through over the picture, in four groups:
+debug overlay, small and see-through over the picture. What always takes the
+same room comes first, so it stays in one place to be watched:
 
-- the preset: its layers and how each one's light meets what is under it,
-  the value this frame of each setting a formula or its frame code drives
-  (named as code names them: `zoom`, `post.bloom`, `bg.speed`) and of each
-  variable of its own the frame code works out, its clock, the colors,
-  which visitors are in, where a mash-up's look and background came from,
-  the file and any problems in it;
 - the drawing: frame rate and frame time, how long the engine takes, how
   many vertices and particles it draws, which of the costlier passes run
   (the ripples, the soft copy that light flow and sharpen read, two presets
@@ -335,11 +331,23 @@ debug overlay, small and see-through over the picture, in four groups:
   Trance has in use and what the picture's buffers take of the graphics
   card's, the picture's size, the graphics card, and whether the picture is
   kept in half floats or 8 bits;
-- the sound: what is being listened to, the tempo, the levels and the six
-  ranges by the names formulas use (`bass`, `mid`, `treb`, `vol`, `beat`,
-  `sub` … `air`), and the track;
-- the next change of preset, the one that comes next and how many the
-  shuffle has yet to show, and, last, how a change is coming along.
+- the sound: the tempo, the levels and the six ranges by the names formulas
+  use (`bass`, `mid`, `treb`, `vol`, `beat`, `sub` … `air`);
+- the preset's clock, the colors, which visitors are in and when the next
+  change is.
+
+Below it is what comes and goes, or takes more room for one preset than for
+another:
+
+- the preset: its layers and how each one's light meets what is under it,
+  the value this frame of each setting a formula or its frame code drives
+  (named as code names them: `zoom`, `post.bloom`, `bg.speed`) and of each
+  variable of its own the frame code works out, where a mash-up's look and
+  background came from, the file and any problems in it;
+- what is being listened to and the track;
+- the preset that comes next and how many the shuffle has yet to show, and,
+  last, how a change is coming along and how many of the new preset's layers
+  are made from one of the last one's.
 
 Moving the pointer over the picture brings up a row of buttons for the same
 things the keys do.
@@ -462,7 +470,7 @@ trance show "Neon Tunnel"           # a preset's JSON
 trance new "Night Drive" --from Horizon
 trance check "Night Drive"          # every problem, by setting
 trance render "Night Drive" -o look.png --sheet 6 --audio song.mp3
-trance render Tidewater --then Starwake --sheet 12   # watch two presets change over
+trance render Tidewater --then Starwake --seconds 10 --sheet 12   # watch two presets change over
 trance render Whitecaps --frames frames --seconds 12 --start 4   # every frame, for a video
 trance sources                      # what there is to listen to
 trance info --json                  # palettes, presets by filter and every setting, for scripts
@@ -505,14 +513,17 @@ On Windows, `bin\build.ps1`, `bin\test.ps1`, `bin\package.ps1` and
 `bin\installer.ps1` (see [Windows](#windows)). What differs by system is in files of its own, picked
 in `CMakeLists.txt`: `audiocapture_pipewire.cpp` and `audiocapture_wasapi.cpp`
 for listening, `nowplaying_mpris.cpp` and `nowplaying_smtc.cpp` for track
-titles, and `theme_hyprland.cpp` for the corners.
+titles, `awake_freedesktop.cpp` and `awake_windows.cpp` for keeping the
+screen on, and `theme_hyprland.cpp` for the corners.
 
 `src/engine.cpp` is the renderer (plain OpenGL 3.3, no window needed),
 `src/brush.cpp` turns its lines, sheets and meshes into triangles,
+`src/cover.cpp` knows what those hide, `src/morph.cpp` turns one preset's
+lines into the next one's,
 `src/expr.cpp` the formula language (it runs formulas on the CPU and turns
 the per-pixel ones into GLSL), `src/preset.cpp` the preset format,
-`src/shadertext.cpp` the GLSL a preset's settings and code go into, and
-`src/audio.cpp` the analysis. The window is Qt Quick, in `src/*.qml`.
+`src/shadertext.cpp` the GLSL a preset's settings and code go into,
+`src/sparks.cpp` the flight of its sparks, and `src/audio.cpp` the analysis. The window is Qt Quick, in `src/*.qml`.
 
 The Linux run tries the tests under AddressSanitizer and
 UndefinedBehaviorSanitizer on every pull request. To do the same by hand,

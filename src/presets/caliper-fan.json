@@ -1,0 +1,65 @@
+{
+  "name": "Caliper Fan",
+  "author": "Trance",
+  "description": "Four giant folding jade fans hinge from the four corners of the viewport and interlock across the middle. Sub, low, highmid, and presence each open one corner's fan spread and rib reach independently, while translucent jade arc-sectors sweep behind the structural ribs and beats push every fan briefly wider.",
+  "palette": "jade",
+  "init": "cf_ph = 0\ncf_hit = 0\ncf_pal = 0.1\nsub_s = 0.5\nlow_s = 0.5\nlm_s = 0.5\nhm_s = 0.5\npr_s = 0.5\nair_s = 0.5",
+  "frame": "idle = idle + (below(vol_att, 0.05) - idle)*min(1, dt*(vol_att < 0.05 ? 1.2 : 8))\nsub_s = min(sub_att, 2) + idle*(0.8 + 0.8*sin(time*0.9))\nlow_s = min(low_att, 2) + idle*(0.8 + 0.8*sin(time*0.9 - 1.05))\nlm_s = min(lowmid_att, 2) + idle*(0.8 + 0.8*sin(time*0.9 - 2.1))\nhm_s = min(highmid_att, 2) + idle*(0.8 + 0.8*sin(time*0.9 - 3.15))\npr_s = min(presence_att, 2) + idle*(0.8 + 0.8*sin(time*0.9 - 4.2))\nair_s = min(air_att, 2) + idle*(0.8 + 0.8*sin(time*0.9 - 5.25))\ncf_hit = max(cf_hit*exp(-dt*6.0), above(beat, 0.84))\ncf_ph = cf_ph + dt*(0.24 + 0.12*lm_s)\ncf_pal = fract(cf_pal + dt*(0.007 + 0.01*air_s))",
+  "feedback": {
+    "decay": 0.74,
+    "blur": 0.05,
+    "drain": 0.002
+  },
+  "layers": [
+    {
+      "type": "shape",
+      "sides": 3,
+      "instances": 24,
+      "blend": "max",
+      "color": "palette(cf_pal + 0.24 + 0.52*t)",
+      "alpha": "(0.32)*(0.73 + 0.27*min(dt*60, 1))",
+      "color2": "black",
+      "alpha2": 0,
+      "border": "palette(cf_pal + 0.62 + 0.24*t)",
+      "borderAlpha": "(0.55)*(0.73 + 0.27*min(dt*60, 1))",
+      "borderWidth": 1.2,
+      "code": "cid = int(n/6)\nwid = mod(n, 6)\nlv = choose(cid, sub_s, low_s, hm_s, pr_s)\ncx0 = choose(cid, -aspect, aspect, aspect, -aspect)\ncy0 = choose(cid, -1, -1, 1, 1)\nbase_a = choose(cid, 0.7854, 2.3562, 3.927, 5.4978)\nspan = 0.38 + 0.56*lv + 0.12*cf_hit\nang_w = base_a + ((wid + 0.5)/6 - 0.5)*span*2 + 0.08*sin(cf_ph + cid)\nreach = 0.52 + 0.42*lv + 0.10*cf_hit\nx = cx0 + reach*0.58*cos(ang_w)\ny = cy0 + reach*0.58*sin(ang_w)\nradius = 0.24 + 0.18*lv\nangle = ang_w"
+    },
+    {
+      "type": "wave",
+      "source": "mix",
+      "shape": "custom",
+      "samples": 240,
+      "smooth": 0.2,
+      "thickness": 2.4,
+      "blend": "max",
+      "alpha": "(0.94)*(0.73 + 0.27*min(dt*60, 1))",
+      "color": "palette(cf_pal + 0.55 + 0.35*t)",
+      "point": "rid = floor(i/5)\nlp = i - rid*5\ncid = floor(rid/12)\nrib = rid - cid*12\nkeep = above(lp, 0.5)*below(lp, 3.5)\ns = clamp((lp - 1)/2, 0, 1)\nlv = choose(cid, sub_s, low_s, hm_s, pr_s)\ncx0 = choose(cid, -aspect, aspect, aspect, -aspect)\ncy0 = choose(cid, -1, -1, 1, 1)\nbase_a = choose(cid, 0.7854, 2.3562, 3.927, 5.4978)\nspan = 0.40 + 0.58*lv + 0.12*cf_hit\nang_r = base_a + (rib/11 - 0.5)*span*2 + 0.08*sin(cf_ph + cid)\nreach = 0.72 + 0.66*lv + 0.14*cf_hit\nx = cx0 + s*reach*cos(ang_r)\ny = cy0 + s*reach*sin(ang_r)\nsize = clamp(1.6 + 2.2*lv + 1.4*cf_hit, 1.2, 8)\na = a*keep"
+    },
+    {
+      "type": "wave",
+      "source": "mix",
+      "shape": "custom",
+      "samples": 240,
+      "smooth": 0.22,
+      "thickness": 2.0,
+      "blend": "max",
+      "alpha": "(0.84)*(0.73 + 0.27*min(dt*60, 1))",
+      "color": "palette(cf_pal + 0.80)",
+      "point": "aid = floor(i/30)\nlp = i - aid*30\ncid = floor(aid/2)\nring = aid - cid*2\nkeep = above(lp, 0.5)*below(lp, 28.5)\ns = clamp((lp - 1)/27, 0, 1)\nlv = choose(cid, sub_s, low_s, hm_s, pr_s)\ncx0 = choose(cid, -aspect, aspect, aspect, -aspect)\ncy0 = choose(cid, -1, -1, 1, 1)\nbase_a = choose(cid, 0.7854, 2.3562, 3.927, 5.4978)\nspan = 0.40 + 0.58*lv + 0.12*cf_hit\nang_a = base_a + (s - 0.5)*span*2 + 0.08*sin(cf_ph + cid)\nrr = (ring < 0.5 ? 0.44 : 0.72) + (ring < 0.5 ? 0.34 : 0.62)*lv + 0.04*v*air_s\nx = cx0 + rr*cos(ang_a)\ny = cy0 + rr*sin(ang_a)\nsize = clamp(1.4 + 2.0*lv, 1.0, 7)\na = a*keep"
+    }
+  ],
+  "background": {
+    "style": "gradient",
+    "intensity": "0.12 + 0.08*sub_s",
+    "tint": "cf_pal",
+    "spread": 0.28
+  },
+  "post": {
+    "bloom": "0.42 + 0.22*cf_hit",
+    "bloomThreshold": 0.62,
+    "contrast": 1.14,
+    "vignette": 0.38
+  }
+}

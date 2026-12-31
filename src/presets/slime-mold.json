@@ -1,0 +1,49 @@
+{
+  "name": "Slime Mold",
+  "author": "Trance",
+  "description": "A slime mold hunting for food in the dark. Thousands of tiny feelers creep along the currents and leave threads that knit into a glowing web. The bass drives the currents, the web thickens as the music builds, and a hard beat scatters a cloud of new feelers over it.",
+  "palette": "biolume",
+  "init": "charge = 0.4",
+  "frame": "charge = min(charge + dt*(0.02 + 0.09*min(vol_att, 2)), 1)\ngo = above(beat, 0.8)*above(charge, 0.999)\ncharge = go > 0.5 ? 0 : charge\nhit = go > 0.5 ? 1 : hit*exp(-dt*2.4)\npace = min(dt*60, 2)\ndrift = drift + dt*(0.1 + 0.12*min(lowmid_att, 2))",
+  "feedback": {
+    "lightFlow": "0.0065*sin(time*0.12)",
+    "edge": "wrap",
+    "decay": 0.975,
+    "blur": 0.34,
+    "sharpen": "(0.045 + 0.03*charge)*pace",
+    "drain": 0.0025
+  },
+  "background": {
+    "style": "none"
+  },
+  "layers": [
+    {
+      "type": "particles",
+      "emit": "screen",
+      "count": 2800,
+      "rate": "520 + 380*charge + 1100*hit",
+      "speed": 0.36,
+      "drag": 0.42,
+      "flow": 0.75,
+      "field": "2.2 + 0.8*min(low_att, 2)",
+      "fieldScale": 2.8,
+      "fieldSpeed": 0.35,
+      "edge": "wrap",
+      "life": 2.8,
+      "size": "2.4 + min(air_att, 2)",
+      "streak": 0.05,
+      "blend": "max",
+      "alpha": 0.85,
+      "color": "white"
+    }
+  ],
+  "post": {
+    "colorize": 0.9,
+    "colorShift": "0.08*sin(drift)",
+    "edges": "0.3 + 0.2*hit",
+    "bloom": "0.55 + 0.3*hit",
+    "bloomThreshold": 0.5,
+    "contrast": 1.18,
+    "vignette": 0.36
+  }
+}

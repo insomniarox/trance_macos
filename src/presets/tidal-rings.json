@@ -1,0 +1,54 @@
+{
+  "name": "Tidal Rings",
+  "author": "Trance",
+  "description": "Seven outlined graphite circles sit in exact tangent contact along the screen's equator from left to right. Each circle swells with its own frequency band while smoothly pushing its neighbors aside so all seven stay touching, and vertical drift carries crisp tidal echoes all the way to the top and bottom borders.",
+  "palette": "graphite",
+  "init": "tr_hit = 0\ntr_pal = 0.1\nr0 = 0.25\nr1 = 0.25\nq_r2 = 0.25\nr3 = 0.25\nr4 = 0.25\nr5 = 0.25\nr6 = 0.25\nx0 = -1.5\nx1 = -1.0\nx2 = -0.5\nx3 = 0\nx4 = 0.5\nx5 = 1.0\nx6 = 1.5\nsub_s = 0.5\nlow_s = 0.5\nlm_s = 0.5\nhm_s = 0.5\npr_s = 0.5\nair_s = 0.5",
+  "frame": "idle = idle + (below(vol_att, 0.05) - idle)*min(1, dt*(vol_att < 0.05 ? 1.2 : 8))\nsub_s = min(sub_att, 2) + idle*(0.45 + 0.45*sin(time*0.9))\nlow_s = min(low_att, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 1.05))\nlm_s = min(lowmid_att, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 2.1))\nhm_s = min(highmid_att, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 3.15))\npr_s = min(presence_att, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 4.2))\nair_s = min(air_att, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 5.25))\ntr_hit = max(tr_hit*exp(-dt*7.0), above(beat, 0.84))\nw0 = 0.42 + 1.15*sub_s\nw1 = 0.42 + 1.15*low_s\nw2 = 0.42 + 1.15*(0.5*low_s + 0.5*lm_s)\nw3 = 0.42 + 1.15*lm_s\nw4 = 0.42 + 1.15*hm_s\nw5 = 0.42 + 1.15*pr_s\nw6 = 0.42 + 1.15*air_s\nwsum = w0 + w1 + w2 + w3 + w4 + w5 + w6\nr0 = aspect*w0/wsum\nr1 = aspect*w1/wsum\nq_r2 = aspect*w2/wsum\nr3 = aspect*w3/wsum\nr4 = aspect*w4/wsum\nr5 = aspect*w5/wsum\nr6 = aspect*w6/wsum\nx0 = -aspect + r0\nx1 = x0 + r0 + r1\nx2 = x1 + r1 + q_r2\nx3 = x2 + q_r2 + r3\nx4 = x3 + r3 + r4\nx5 = x4 + r4 + r5\nx6 = aspect - r6\ntr_pal = fract(tr_pal + dt*(0.005 + 0.008*air_s))",
+  "pixel": "dy = (y >= 0 ? 1 : -1)*(0.026 + 0.014*tr_hit)",
+  "feedback": {
+    "decay": 0.91,
+    "blur": 0.03,
+    "drain": 0.0006,
+    "edge": "black"
+  },
+  "layers": [
+    {
+      "type": "shape",
+      "sides": 48,
+      "instances": 7,
+      "blend": "max",
+      "alpha": 0,
+      "alpha2": 0,
+      "border": "palette(tr_pal + 0.36 + 0.48*t)",
+      "borderAlpha": "(0.96)*(0.7 + 0.3*min(dt*60, 1))",
+      "borderWidth": "2.8 + 1.4*min(presence, 2)",
+      "code": "x = choose(n, x0, x1, x2, x3, x4, x5, x6)\ny = 0\nradius = choose(n, r0, r1, q_r2, r3, r4, r5, r6)\nangle = 0"
+    },
+    {
+      "type": "shape",
+      "sides": 48,
+      "instances": 7,
+      "blend": "max",
+      "alpha": 0,
+      "alpha2": 0,
+      "border": "palette(tr_pal + 0.78 - 0.34*t)",
+      "borderAlpha": "(0.72)*(0.7 + 0.3*min(dt*60, 1))",
+      "borderWidth": "1.6 + 1.0*min(air, 2)",
+      "code": "x = choose(n, x0, x1, x2, x3, x4, x5, x6)\ny = 0\nradius = choose(n, r0, r1, q_r2, r3, r4, r5, r6)*0.56\nangle = 0"
+    }
+  ],
+  "background": {
+    "style": "gradient",
+    "intensity": "0.10 + 0.06*sub_s",
+    "tint": "tr_pal",
+    "spread": 0.24
+  },
+  "post": {
+    "bloom": "0.42 + 0.20*tr_hit",
+    "bloomThreshold": 0.62,
+    "brightness": 1.15,
+    "contrast": 1.14,
+    "vignette": 0.34
+  }
+}

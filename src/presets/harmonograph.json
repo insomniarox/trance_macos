@@ -1,0 +1,126 @@
+{
+  "name": "Harmonograph",
+  "author": "Trance",
+  "description": "Pens on swinging pendulums draw one great figure of fine loops, each swing smaller than the last, that leaves a fading ghost of itself as it turns. Bass, mids and highs push a pendulum each and light their own part of the line, the loud loops shed glowing dust, and the pen throws sparks while it draws. When the figure is finished, a hard beat sets a new ratio and the old one dies away under the next.",
+  "palette": "amethyst",
+  "init": "P0 = 3\nQ0 = 5\nP1 = 2\nQ1 = 3\noff0 = rand(6)\noff1 = rand(6)\npen = 0.15\nold = 1",
+  "frame": "hard = above(beat, 0.8)*below(held, 0.5)\nheld = above(beat, 0.4)\nrest = pen > 0.999 ? min(rest + dt*(0.05 + 0.1*min(vol_att, 2)), 1) : 0\nnext = hard*above(rest, 0.99)\nrest = next > 0.5 ? 0 : rest\nP0 = next > 0.5 ? P1 : P0\nQ0 = next > 0.5 ? Q1 : Q0\noff0 = next > 0.5 ? off1 : off0\nst = next > 0.5 ? (st < 4.5 ? st + 1 : 0) : st\nP1 = choose(st, 2, 3, 1, 3, 2, 4)\nQ1 = choose(st, 3, 4, 3, 5, 5, 5)\noff1 = next > 0.5 ? off1 + 1.9 : off1\npen = next > 0.5 ? 0 : min(pen + dt*(0.05 + 0.09*min(vol_att, 2)), 1)\nold = next > 0.5 ? 1 : max(old - dt*0.13, 0)\nflash = max(flash - dt*1.5, next)\nsw0 = sw0 + dt*(0.05 + 0.22*min(bass_att, 2))\nsw1 = sw1 + dt*(0.04 + 0.2*min(mid_att, 2))\nsw2 = sw2 + dt*(0.03 + 0.17*min(treb_att, 2))\npush = push + (min(bass_att, 2) - push)*min(1, dt*8)\npth = pen*tau*23\npdamp = exp(-1.2*pen)*(0.95 + 0.08*push)\nhx = aspect*0.98*pdamp*(0.66*sin(P1*pth + sw0 + off1) + 0.36*sin((Q1 + 0.011)*pth + sw1))\nhy = pdamp*(0.6*sin(Q1*pth + sw2) + 0.4*sin((P1 + 0.009)*pth - sw0 + off1*2))\ndraws = below(pen, 0.999)\ne0 = e0 + (min(sub, 2) - e0)*min(1, dt*(min(sub, 2) > e0 ? 35 : 8))\ne1 = e1 + (min(low, 2) - e1)*min(1, dt*(min(low, 2) > e1 ? 35 : 8))\ne2 = e2 + (min(lowmid, 2) - e2)*min(1, dt*(min(lowmid, 2) > e2 ? 35 : 8))\ne3 = e3 + (min(highmid, 2) - e3)*min(1, dt*(min(highmid, 2) > e3 ? 35 : 8))\ne4 = e4 + (min(presence, 2) - e4)*min(1, dt*(min(presence, 2) > e4 ? 35 : 8))\ne5 = e5 + (min(air, 2) - e5)*min(1, dt*(min(air, 2) > e5 ? 35 : 8))",
+  "feedback": {
+    "decay": 0.82,
+    "blur": 0.12,
+    "edge": "black"
+  },
+  "background": {
+    "style": "nebula",
+    "intensity": "0.1 + 0.1*flash",
+    "tint": 0.05,
+    "spread": 0.25,
+    "scale": 0.8,
+    "speed": 0.15
+  },
+  "layers": [
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 512,
+      "smooth": 0.5,
+      "thickness": 1.5,
+      "blend": "add",
+      "color": "palette(0.420 + 0.066*t)",
+      "alpha": "0.07 + 0.2*e0",
+      "point": "u = (0 + t)/6\nfresh = below(u, pen)\nP = fresh > 0.5 ? P1 : P0\nQ = fresh > 0.5 ? Q1 : Q0\noff = fresh > 0.5 ? off1 : off0\nth = u*tau*23\ndamp = exp(-1.2*u)*(0.95 + 0.08*push)\nx = aspect*0.98*damp*(0.66*sin(P*th + sw0 + off) + 0.36*sin((Q + 0.011)*th + sw1))\ny = damp*(0.6*sin(Q*th + sw2) + 0.4*sin((P + 0.009)*th - sw0 + off*2)) + 0.05*v\nzz = 0.5 + 0.5*(cos(P*th + sw0 + off)*0.6 + 0.4*cos(Q*th + sw2))\nhead = exp(-abs(u - pen)*90)*below(pen, 0.999)\na = a*(fresh > 0.5 ? 1 : old*old)*(0.35 + 0.65*zz*zz)*above(abs(u - pen), 0.0004)*(1 + 1.5*head*fresh)\nsize = size*(0.7 + 0.7*zz + 2*head*fresh)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 512,
+      "smooth": 0.5,
+      "thickness": 1.5,
+      "blend": "add",
+      "color": "palette(0.486 + 0.066*t)",
+      "alpha": "0.07 + 0.2*e1",
+      "point": "u = (1 + t)/6\nfresh = below(u, pen)\nP = fresh > 0.5 ? P1 : P0\nQ = fresh > 0.5 ? Q1 : Q0\noff = fresh > 0.5 ? off1 : off0\nth = u*tau*23\ndamp = exp(-1.2*u)*(0.95 + 0.08*push)\nx = aspect*0.98*damp*(0.66*sin(P*th + sw0 + off) + 0.36*sin((Q + 0.011)*th + sw1))\ny = damp*(0.6*sin(Q*th + sw2) + 0.4*sin((P + 0.009)*th - sw0 + off*2)) + 0.05*v\nzz = 0.5 + 0.5*(cos(P*th + sw0 + off)*0.6 + 0.4*cos(Q*th + sw2))\nhead = exp(-abs(u - pen)*90)*below(pen, 0.999)\na = a*(fresh > 0.5 ? 1 : old*old)*(0.35 + 0.65*zz*zz)*above(abs(u - pen), 0.0004)*(1 + 1.5*head*fresh)\nsize = size*(0.7 + 0.7*zz + 2*head*fresh)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 512,
+      "smooth": 0.5,
+      "thickness": 1.5,
+      "blend": "add",
+      "color": "palette(0.552 + 0.066*t)",
+      "alpha": "0.07 + 0.2*e2",
+      "point": "u = (2 + t)/6\nfresh = below(u, pen)\nP = fresh > 0.5 ? P1 : P0\nQ = fresh > 0.5 ? Q1 : Q0\noff = fresh > 0.5 ? off1 : off0\nth = u*tau*23\ndamp = exp(-1.2*u)*(0.95 + 0.08*push)\nx = aspect*0.98*damp*(0.66*sin(P*th + sw0 + off) + 0.36*sin((Q + 0.011)*th + sw1))\ny = damp*(0.6*sin(Q*th + sw2) + 0.4*sin((P + 0.009)*th - sw0 + off*2)) + 0.05*v\nzz = 0.5 + 0.5*(cos(P*th + sw0 + off)*0.6 + 0.4*cos(Q*th + sw2))\nhead = exp(-abs(u - pen)*90)*below(pen, 0.999)\na = a*(fresh > 0.5 ? 1 : old*old)*(0.35 + 0.65*zz*zz)*above(abs(u - pen), 0.0004)*(1 + 1.5*head*fresh)\nsize = size*(0.7 + 0.7*zz + 2*head*fresh)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 512,
+      "smooth": 0.5,
+      "thickness": 1.5,
+      "blend": "add",
+      "color": "palette(0.618 + 0.066*t)",
+      "alpha": "0.07 + 0.2*e3",
+      "point": "u = (3 + t)/6\nfresh = below(u, pen)\nP = fresh > 0.5 ? P1 : P0\nQ = fresh > 0.5 ? Q1 : Q0\noff = fresh > 0.5 ? off1 : off0\nth = u*tau*23\ndamp = exp(-1.2*u)*(0.95 + 0.08*push)\nx = aspect*0.98*damp*(0.66*sin(P*th + sw0 + off) + 0.36*sin((Q + 0.011)*th + sw1))\ny = damp*(0.6*sin(Q*th + sw2) + 0.4*sin((P + 0.009)*th - sw0 + off*2)) + 0.05*v\nzz = 0.5 + 0.5*(cos(P*th + sw0 + off)*0.6 + 0.4*cos(Q*th + sw2))\nhead = exp(-abs(u - pen)*90)*below(pen, 0.999)\na = a*(fresh > 0.5 ? 1 : old*old)*(0.35 + 0.65*zz*zz)*above(abs(u - pen), 0.0004)*(1 + 1.5*head*fresh)\nsize = size*(0.7 + 0.7*zz + 2*head*fresh)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 512,
+      "smooth": 0.5,
+      "thickness": 1.5,
+      "blend": "add",
+      "color": "palette(0.684 + 0.066*t)",
+      "alpha": "0.07 + 0.2*e4",
+      "point": "u = (4 + t)/6\nfresh = below(u, pen)\nP = fresh > 0.5 ? P1 : P0\nQ = fresh > 0.5 ? Q1 : Q0\noff = fresh > 0.5 ? off1 : off0\nth = u*tau*23\ndamp = exp(-1.2*u)*(0.95 + 0.08*push)\nx = aspect*0.98*damp*(0.66*sin(P*th + sw0 + off) + 0.36*sin((Q + 0.011)*th + sw1))\ny = damp*(0.6*sin(Q*th + sw2) + 0.4*sin((P + 0.009)*th - sw0 + off*2)) + 0.05*v\nzz = 0.5 + 0.5*(cos(P*th + sw0 + off)*0.6 + 0.4*cos(Q*th + sw2))\nhead = exp(-abs(u - pen)*90)*below(pen, 0.999)\na = a*(fresh > 0.5 ? 1 : old*old)*(0.35 + 0.65*zz*zz)*above(abs(u - pen), 0.0004)*(1 + 1.5*head*fresh)\nsize = size*(0.7 + 0.7*zz + 2*head*fresh)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 512,
+      "smooth": 0.5,
+      "thickness": 1.5,
+      "blend": "add",
+      "color": "palette(0.750 + 0.066*t)",
+      "alpha": "0.07 + 0.2*e5",
+      "point": "u = (5 + t)/6\nfresh = below(u, pen)\nP = fresh > 0.5 ? P1 : P0\nQ = fresh > 0.5 ? Q1 : Q0\noff = fresh > 0.5 ? off1 : off0\nth = u*tau*23\ndamp = exp(-1.2*u)*(0.95 + 0.08*push)\nx = aspect*0.98*damp*(0.66*sin(P*th + sw0 + off) + 0.36*sin((Q + 0.011)*th + sw1))\ny = damp*(0.6*sin(Q*th + sw2) + 0.4*sin((P + 0.009)*th - sw0 + off*2)) + 0.05*v\nzz = 0.5 + 0.5*(cos(P*th + sw0 + off)*0.6 + 0.4*cos(Q*th + sw2))\nhead = exp(-abs(u - pen)*90)*below(pen, 0.999)\na = a*(fresh > 0.5 ? 1 : old*old)*(0.35 + 0.65*zz*zz)*above(abs(u - pen), 0.0004)*(1 + 1.5*head*fresh)\nsize = size*(0.7 + 0.7*zz + 2*head*fresh)"
+    },
+    {
+      "type": "particles",
+      "emit": "wave",
+      "count": 900,
+      "rate": "60 + 260*min(vol_att, 2)",
+      "speed": 0.03,
+      "drag": 1,
+      "field": 0.35,
+      "fieldScale": 1.6,
+      "life": 2.4,
+      "size": "1.6 + 1.1*e5",
+      "color": "palette(0.55 + 0.3*i)",
+      "alpha": 0.75,
+      "blend": "add"
+    },
+    {
+      "type": "particles",
+      "emit": "point",
+      "x": "hx",
+      "y": "hy",
+      "count": 400,
+      "rate": "260*draws",
+      "speed": 0.35,
+      "drag": 1.6,
+      "gravity": 0.15,
+      "life": 1.1,
+      "size": 2.2,
+      "streak": 0.02,
+      "color": "palette(0.8 - 0.25*t)",
+      "alpha": 1,
+      "blend": "add"
+    }
+  ],
+  "post": {
+    "bloom": 0.5,
+    "bloomThreshold": 0.5,
+    "vignette": 0.35
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "Whorl",
+  "author": "Trance",
+  "description": "A fingerprint pressed on a scanner, its ridges running to the edges of the screen, with forks and pores. From the core outward the ridges listen to the rumble, the bass, the voices and at last the cymbals: a loud belt swells until its ridges almost touch. The reader claims belt after belt in a second color, and when it has them all a hard beat lets the print go.",
+  "palette": [
+    "#04060f",
+    "#0b3a5e",
+    "#19e0d0",
+    "#ff2f6d",
+    "#ffe9c4"
+  ],
+  "init": "charge = 0.3\nturn = 0.4",
+  "frame": "bar = palette_r(0.2)\nbag = palette_g(0.2)\nbab = palette_b(0.2)\nhir = palette_r(0.4)\nhig = palette_g(0.4)\nhib = palette_b(0.4)\nhotr = palette_r(0.6)\nhotg = palette_g(0.6)\nhotb = palette_b(0.6)\nwhr = palette_r(0.8)\nwhg = palette_g(0.8)\nwhb = palette_b(0.8)\ngo = above(beat, 0.8)*above(charge, 0.999)\ncharge = go > 0.5 ? 0 : min(charge + dt*(0.02 + 0.09*min(vol_att, 2)), 1)\ne0 = e0 + (min(sub, 2) - e0)*min(1, dt*(min(sub, 2) > e0 ? 35 : 7))\ne1 = e1 + (min(low, 2) - e1)*min(1, dt*(min(low, 2) > e1 ? 35 : 7))\ne2 = e2 + (min(lowmid, 2) - e2)*min(1, dt*(min(lowmid, 2) > e2 ? 35 : 7))\ne3 = e3 + (min(highmid, 2) - e3)*min(1, dt*(min(highmid, 2) > e3 ? 35 : 7))\ne4 = e4 + (min(presence, 2) - e4)*min(1, dt*(min(presence, 2) > e4 ? 35 : 7))\ne5 = e5 + (min(air, 2) - e5)*min(1, dt*(min(air, 2) > e5 ? 35 : 7))\nring = go > 0.5 ? 0 : min(ring + dt*3.2, 9)\nturn = turn + dt*0.13\nox = 0.16*sin(turn)\noy = 0.1 + 0.07*sin(turn*1.37)\nlean = 0.25*sin(turn*0.8)\nsweat = sweat + dt*0.05\nbelt = belt + (charge - belt)*min(1, dt*(charge < belt ? 12 : 5))",
+  "feedback": {
+    "decay": 0.5
+  },
+  "layers": [],
+  "post": {
+    "vignette": 0.35
+  },
+  "shade": "u = x - ox\nw = y - oy\nu = u + lean*w*0.35 + 0.05*(noise(x*1.7 + 3, y*1.7 + sweat) - 0.5)\nw = w + 0.09*(noise(x*1.4 - 7, y*1.4 - sweat) - 0.5)\ncore = length(u*1.18, w > 0 ? w : w*0.8)\narch = w + 0.92 + 0.2*u*u\nh = clamp(0.5 + 0.5*(arch - core)/0.22, 0, 1)\nf = mix(arch, core, h) - 0.22*h*(1 - h)\nq = clamp(f*3.6 - 0.35, 0, 4.999)\nk = floor(q)\ns = q - k\ns = s*s*(3 - 2*s)\nloud = mix(choose(k, e0, e1, e2, e3, e4, e5), choose(k + 1, e0, e1, e2, e3, e4, e5), s)\npart = f*3.6 - 0.35 - 6*belt\nf = f + 0.014*loud*sin(s*6.283)\nph = f*21 + 0.5*core\nph = ph + (atan2(w - 0.42, u + 0.5) - atan2(w + 0.38, u - 0.62) + atan2(w - 0.3, u - 0.75) - atan2(w + 0.25, u + 0.95))/6.2832\nph = ph + (atan2(w - 0.7, u - 0.15) - atan2(w + 0.62, u + 0.3) + atan2(w - 0.62, u - 1.25) - atan2(w - 0.35, u + 1.3))/6.2832\nc = abs(fract(ph) - 0.5)*2\nwide = 0.15 + 0.3*loud\nridge = smoothstep(wide + 0.13, wide - 0.13, c)\ndome = clamp(1 - c/(wide + 0.1), 0, 1)\npx = x*30 + 0.4*sin(y*41)\npy = y*30 + 0.4*sin(x*37)\npore = smoothstep(0.3, 0.16, length(fract(px) - 0.5, fract(py) - 0.5))*above(fract(sin(floor(px)*12.99 + floor(py)*78.2)*437.5), 0.45)*dome\ngrit = 0.8 + 0.4*noise(x*5 + 9, y*5)\nlum2 = ridge*(0.16 + 0.36*loud + 0.3*dome)*grit*(1 - 0.75*pore)\ngot = smoothstep(0.03, -0.03, part)\nedge = exp(-sqr(part*7))\nwave = exp(-sqr((core - ring)*5))\ncr = mix(hir, hotr, got)\ncg = mix(hig, hotg, got)\ncb = mix(hib, hotb, got)\nr = bar*(0.22 + 0.2*loud)*(1 - ridge) + cr*lum2 + whr*(ridge*(0.8*edge + 1.2*wave) + 0.25*loud*dome*dome)\ng = bag*(0.22 + 0.2*loud)*(1 - ridge) + cg*lum2 + whg*(ridge*(0.8*edge + 1.2*wave) + 0.25*loud*dome*dome)\nb = bab*(0.22 + 0.2*loud)*(1 - ridge) + cb*lum2 + whb*(ridge*(0.8*edge + 1.2*wave) + 0.25*loud*dome*dome)"
+}

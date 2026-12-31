@@ -6,7 +6,7 @@ set(CMAKE_OSX_DEPLOYMENT_TARGET 15.0 CACHE STRING "The oldest macOS to run on")
 
 # The one place the version is written. A release is tagged v and this, and
 # the Windows installer and the program's file details take it from here.
-project(trance VERSION 0.5.2 LANGUAGES CXX)
+project(trance VERSION 0.5.4 LANGUAGES CXX)
 
 # Popups drawn inside the window (Popup.popupType) came in Qt 6.8, and the
 # smooth icons (Shape.CurveRenderer) in 6.6; QML a Qt before them can't load.
@@ -33,13 +33,7 @@ endif()
 # build/compile_commands.json, from which editors (clangd) know the flags.
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_AUTORCC ON)
-# C++20 on Windows, for C++/WinRT, which the media controls are asked
-# through: under C++17 it leans on a coroutine header Microsoft is taking
-# away.
-set(CMAKE_CXX_STANDARD 17)
-if(WIN32)
-    set(CMAKE_CXX_STANDARD 20)
-endif()
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # Not with -ffast-math or /fp:fast: the engine and formulas rely on NaN
@@ -80,6 +74,7 @@ add_library(trance_core STATIC
     src/awake.h
     src/brush.cpp src/brush.h
     src/catalog.cpp src/catalog.h
+    src/cover.cpp src/cover.h
     src/desktop.cpp src/desktop.h
     src/editor.cpp src/editor.h
     src/cli.cpp src/cli.h
@@ -88,6 +83,7 @@ add_library(trance_core STATIC
     src/folders.h
     src/library.cpp src/library.h
     src/mesh.cpp src/mesh.h
+    src/morph.cpp src/morph.h
     src/nowplaying.cpp src/nowplaying.h
     src/preset.cpp src/preset.h
     src/qmlsingletons.h
@@ -99,6 +95,7 @@ add_library(trance_core STATIC
     src/shadertext.cpp src/shadertext.h
     src/shaderworker.cpp src/shaderworker.h
     src/show.cpp src/show.h
+    src/sparks.cpp src/sparks.h
     src/theme.cpp src/theme.h
     src/tsan.h
     src/visualizeritem.cpp src/visualizeritem.h
@@ -243,7 +240,7 @@ if(BUILD_TESTING)
     # One binary, its test bodies split by subject so that a change to one
     # compiles only that file; tests.h declares them all.
     add_executable(trance_tests tests/tests.h tests/presets.cpp tests/music.cpp tests/filters.cpp
-        tests/drawing.cpp tests/rates.cpp tests/mashups.cpp tests/show.cpp tests/commands.cpp
+        tests/drawing.cpp tests/rates.cpp tests/mashups.cpp tests/morph.cpp tests/show.cpp tests/commands.cpp
         tests/window.cpp ${TRANCE_TSAN_SHIM})
     target_link_libraries(trance_tests PRIVATE trance_core trance_coreplugin Qt6::Test)
     # Each test file would otherwise compile tests.h's headers again (3.2 s);

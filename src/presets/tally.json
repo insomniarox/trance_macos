@@ -4,7 +4,7 @@
   "description": "A spiral that counts the music: each band of the spectrum adds its loudness to a running total as the line winds outward, so a loud bar pushes the rest further out. A ring of marks lights one for every loud band, petals stack outward on each other, sparks peel off, and a pond of past spectra spreads beneath.",
   "palette": "nova",
   "init": "petals = 3 + int(rand(4))\nph = rand(tau)",
-  "frame": "last = acc\nacc = 0\nmarks = 0\nrim = 0\npile = 0\nscore = score + dt*last\nturn = turn + dt*(0.1 + 0.5*min(bass_att, 2))\nflash = max(flash - dt*2.5, above(beat, 0.8))\nlevel = level + (min(vol_att, 2) - level)*min(1, dt*6)\nrot = rot + 0.002*(min(last, 1.5) - 0.6)*level\nhueshift = 0.002*sin(score*0.05)\nlean = 10*(1 - zoom)",
+  "frame": "last = acc\nacc = 0\nmarks = 0\nrim = 0\npile = 0\nscore = score + dt*last\nturn = mod(turn + dt*(0.1 + 0.5*min(bass_att, 2)), tau)\nflash = max(flash - dt*2.5, above(beat, 0.8))\nlevel = level + (min(vol_att, 2) - level)*min(1, dt*6)\nrot = rot + 0.002*(min(last, 1.5) - 0.6)*level\nhueshift = 0.002*sin(score*0.05)\nlean = 10*(1 - zoom)",
   "feedback": {
     "decay": 0.9,
     "zoom": "0.99 - 0.01*min(acc, 1.5)",

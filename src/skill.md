@@ -48,8 +48,8 @@ trance render "Night Drive" -o look.png --sheet 6 --seconds 8
   between `low` and `high`, no decibels), so they are the quickest way to
   make a preset that doesn't look or move like the rest. A wireframe shows
   the last few seconds as a sheet; a mesh is a solid the sound pushes out
-  now. Give `yaw` a formula such as
-  `time*0.2` or it reads as flat. `trance show Whitecaps` is the plain
+  now. Sparks fly in the same space with `depth` over 0. Give `yaw` a formula
+  such as `time*0.2` or it all reads as flat. `trance show Whitecaps` is the plain
   sheet, `trance show Scroll` morphs two forms, `trance show Ribbon` bends
   one with `point` code, and `trance show Borehole` puts the camera inside.
 - For ground running to a horizon, set `pitch` to 0 and lay the sheet out
@@ -71,7 +71,7 @@ trance render "Night Drive" -o look.png --sheet 6 --seconds 8
   dense layers `"blend": "max"`, which never grows past the layer's color.
 - `render --json` also reports `ms`, the middle frame's drawing time, and
   `vertices`, how much is drawn a frame. The built-in presets stay under
-  about 40000 vertices and take 2 to 11 ms a frame at 1920x1080 on a laptop's
+  about 65000 vertices and take 2 to 11 ms a frame at 1920x1080 on a laptop's
   integrated graphics. Vertices add up fastest in shapes with many copies,
   many sides and a border; shapes far larger than the screen cost time
   without vertices, so watch `ms` too.
@@ -79,7 +79,8 @@ trance render "Night Drive" -o look.png --sheet 6 --seconds 8
   wave or bars, particles born on them (`"emit": "wave"`) that ride the flow
   (`"flow": 1`), and one palette coloring all of it. `trance show Tidewater`
   and `trance show "Ember Drift"` are short examples.
-- `render A --then B --sheet 12` shows how two presets change over.
+- `render A --then B --seconds 10 --sheet 12` shows how two presets change
+  over: the change begins halfway and takes 4 seconds.
 - `frame` code runs once a frame, and screens run at 60 to 240 frames a
   second. Step a value by `dt` (`spin = spin + dt*(0.2 + bass_att)`) and
   ease or decay one by a power of it (`peak = max(peak*pow(0.9, 60*dt),

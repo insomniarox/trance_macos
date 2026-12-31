@@ -4,6 +4,8 @@
 #include <QString>
 #include <QtQml/qqmlregistration.h>
 
+class QDBusServiceWatcher;
+
 // Asks the system to leave the screen on while there is something to watch
 // and nobody at the keyboard: no blanking, no screensaver and no lock by
 // themselves. The window says when (Main.qml); this only asks, and takes it
@@ -44,4 +46,5 @@ private:
     // taking it back needs; 0 while nothing is held.
     bool m_asking = false;
     quint32 m_cookie = 0;
+    QDBusServiceWatcher *m_restarts = nullptr;
 };

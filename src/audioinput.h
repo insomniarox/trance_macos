@@ -76,6 +76,8 @@ public:
     // Beats a minute, from the gaps between the last few beats; 0 until
     // there are enough of them, or once they have stopped for a while.
     double tempo() const;
+    // The same for beats at these times, in milliseconds.
+    static double tempoOf(const QList<qint64> &beats);
     int sampleRate() const { return m_analyzer.sampleRate(); }
 
 signals:

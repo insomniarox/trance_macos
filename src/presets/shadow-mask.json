@@ -1,0 +1,20 @@
+{
+  "name": "Shadow Mask",
+  "author": "Trance",
+  "description": "An old picture tube from a finger's width away, its red, green and blue slots running to the edges. Three discs of light wander behind the glass and mix where they cross: the bass swells the red one, the voices the green and the cymbals the blue. Magnetism builds up in the tube as it plays and drags the colors apart, until a hard beat degausses it and the picture shudders back into place.",
+  "palette": [
+    "#ff1a3a",
+    "#18ff5a",
+    "#2a46ff"
+  ],
+  "init": "charge = 0.3\npull = 0.2\nwalk = 1",
+  "frame": "par = palette_r(0.0)\npag = palette_g(0.0)\npab = palette_b(0.0)\npbr = palette_r(0.333)\npbg = palette_g(0.333)\npbb = palette_b(0.333)\npcr = palette_r(0.667)\npcg = palette_g(0.667)\npcb = palette_b(0.667)\ngo = above(beat, 0.8)*above(charge, 0.999)\ncharge = go > 0.5 ? 0 : min(charge + dt*(0.02 + 0.09*min(vol_att, 2)), 1)\ner = er + (min(bass, 2) - er)*min(1, dt*(min(bass, 2) > er ? 40 : 6))\neg = eg + (min(max(lowmid, highmid), 2) - eg)*min(1, dt*(min(max(lowmid, highmid), 2) > eg ? 40 : 6))\neb = eb + (min(max(presence, air), 2) - eb)*min(1, dt*(min(max(presence, air), 2) > eb ? 40 : 7))\nshock = go > 0.5 ? 1 : shock*exp(-dt*2.6)\npull = pull + (charge*charge - pull)*min(1, dt*(charge < pull ? 9 : 4))\nquake = mod(quake + dt*46, 10*pi)\nwalk = walk + dt*0.16\nrx = -0.52*aspect + 0.16*sin(walk)\nry = 0.32*sin(walk*1.7)\ngx = 0.2*sin(walk*0.83)\ngy = 0.3*sin(walk*1.31 + 1)\nbx = 0.52*aspect + 0.16*sin(walk*1.2 + 1)\nby = 0.34*cos(walk*1.13)\nhum = hum + dt*0.6",
+  "feedback": {
+    "decay": 0.5
+  },
+  "layers": [],
+  "post": {
+    "vignette": 0.4
+  },
+  "shade": "px = x*9.5\ncol = floor(px)\nsub3 = floor((px - col)*3)\ncx3 = fract((px - col)*3) - 0.5\nrow = y*6.5 + 0.5*mod(col, 2)\ncy3 = fract(row) - 0.5\nsx2 = (col + (sub3 + 0.5)/3)/9.5\nsy2 = (floor(row) + 0.5 - 0.5*mod(col, 2) + 0.6*cy3)/6.5\nbow = sin(sy2*3 + quake)*shock*0.22\nshy = 0.12*shock*sin(sx2*4 - quake*0.8)\ntw = pull*0.9\noff = sub3 - 1\nqx = sx2 + bow + off*tw*0.3*(0.4 + sy2*sy2) + pull*0.08*sin(sy2*4 + hum)\nqy = sy2 + shy - off*tw*0.22*sin(sx2*1.6)\nox = sub3 < 0.5 ? rx : sub3 < 1.5 ? gx : bx\noy = sub3 < 0.5 ? ry : sub3 < 1.5 ? gy : by\nee = sub3 < 0.5 ? er : sub3 < 1.5 ? eg : eb\nbig = 0.22 + 0.4*ee\nd = length(qx - ox, qy - oy)\nlamp = smoothstep(big + 0.05, big - 0.05, d)\nwave = 0.5 + 0.5*cos((d - big)*13)\nwash = (0.22 + 0.72*wave*wave)*exp(-max(d - big, 0)*0.5)\nsig = clamp(lamp + wash*(1 - lamp) + 0.06, 0, 1)\ntall = 0.12 + 0.35*sig\nww = 0.22 + 0.2*sig\nex = max(abs(cx3) - ww + 0.14, 0)/0.14\ney = max(abs(cy3) - tall + 0.08, 0)/0.08\nslot = smoothstep(1.1, 0.7, length(ex, ey))\nglare = slot*(0.1 + 0.9*pow(sig, 1.3))*(0.7 + 0.3*smoothstep(0.55, 0, length(cx3, cy3*1.2)))\nlr = 0.24*smoothstep(0.2 + 0.4*er + 0.12, 0.2 + 0.4*er - 0.12, length(x + bow - rx, y + shy - ry))\nlg = 0.2*smoothstep(0.2 + 0.4*eg + 0.12, 0.2 + 0.4*eg - 0.12, length(x + bow - gx, y + shy - gy))\nlb = 0.3*smoothstep(0.2 + 0.4*eb + 0.12, 0.2 + 0.4*eb - 0.12, length(x + bow - bx, y + shy - by))\nown = sub3 < 0.5 ? 1 : 0\nowg = sub3 > 0.5 && sub3 < 1.5 ? 1 : 0\nowb = sub3 > 1.5 ? 1 : 0\nr = par*(glare*own + lr) + pbr*(glare*owg + lg) + pcr*(glare*owb + lb) + 0.25*glare*glare\ng = pag*(glare*own + lr) + pbg*(glare*owg + lg) + pcg*(glare*owb + lb) + 0.25*glare*glare\nb = pab*(glare*own + lr) + pbb*(glare*owg + lg) + pcb*(glare*owb + lb) + 0.25*glare*glare"
+}

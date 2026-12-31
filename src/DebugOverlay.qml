@@ -9,7 +9,8 @@ import QtQuick.Layouts
 // a thin dark backing that keeps it readable over light without hiding the
 // picture under it. Its width is fixed, whatever the window's, and numbers
 // that change all the time keep theirs, so it moves only when what it lists
-// does. Where the picture is narrower, its edge covers the rest.
+// does, and then only its last rows. Where the picture is narrower, its edge
+// covers the rest.
 Item {
     id: overlay
     // The Visualizer whose drawing is being reported.
@@ -113,6 +114,9 @@ Item {
     }
     readonly property string changeLine: join([
         view && view.blending ? qsTr("%1 %2 %").arg(details.changePattern || "").arg(Math.round(100 * (details.changeProgress || 0))) : "",
+        // How many of the arriving preset's layers are made from the last one's.
+        view && view.blending && details.layersArriving > 0
+            ? qsTr("%1 of %2 paired").arg(details.layersPaired).arg(Ui.count(details.layersArriving, qsTr("1 layer"), qsTr("%1 layers"))) : "",
         details.building ? qsTr("building shaders") : ""])
     readonly property string drawingLine: view
         ? join([qsTr("%1 fps").arg(Math.round(view.fps)),
@@ -128,9 +132,11 @@ Item {
             return ""
         const drawn = view.pictureWidth + "×" + view.pictureHeight
         const shown = view.pixelWidth + "×" + view.pixelHeight
+        // On, but held back: in full screen on Windows, where it can't work.
+        const glass = Settings.glass && !(Ui.window && Ui.window.glassHeld)
         return join([drawn === shown ? drawn : qsTr("%1 drawn, %2 shown").arg(drawn).arg(shown),
                      qsTr("quality %1 %").arg(Math.round(100 * Settings.quality)),
-                     Settings.glass ? qsTr("glass %1 %").arg(Math.round(100 * Settings.glassOpacity)) : ""])
+                     glass ? qsTr("glass %1 %").arg(Math.round(100 * Settings.glassOpacity)) : ""])
     }
     readonly property string graphicsLine: view
         ? join([view.graphics, details.glVersion,
@@ -292,36 +298,9 @@ Item {
         columnSpacing: 10
         rowSpacing: 2
 
-        // Rows that come and go sit at the end of their group, so they
-        // move as little as possible, and the change of preset, which comes
-        // and goes most, is the last line of all.
-        Name { text: qsTr("Preset") }
-        Value { text: overlay.presetLine }
-        Name { text: qsTr("Layers") }
-        Value { text: overlay.layerLine }
-        Name { text: qsTr("Live") }
-        Table {
-            items: overlay.driven
-            none: qsTr("nothing driven")
-            note: overlay.live.pixelCode ? qsTr("pixel code bends the motion") : ""
-        }
-        Name { text: qsTr("Variables"); visible: overlay.own.length > 0 }
-        Table { items: overlay.own; visible: overlay.own.length > 0 }
-        Name { text: qsTr("Clock") }
-        Value { text: overlay.clockLine }
-        Name { text: qsTr("Colors") }
-        Value { text: overlay.colorLine }
-        Name { text: qsTr("Visitors") }
-        Value { text: overlay.visitorLine }
-        Name { text: qsTr("Mash-up"); visible: overlay.partsLine.length > 0 }
-        Value { text: overlay.partsLine; visible: overlay.partsLine.length > 0 }
-        Name { text: qsTr("File"); visible: overlay.stats.path.length > 0 }
-        // A path is cut in the middle rather than wrapped, which keeps the file's name.
-        Value { text: overlay.stats.path; visible: overlay.stats.path.length > 0; wrapMode: Text.NoWrap; elide: Text.ElideMiddle }
-        Name { text: qsTr("Problems"); visible: overlay.problemLine.length > 0; color: Ui.danger }
-        Value { text: overlay.problemLine; visible: overlay.problemLine.length > 0; color: Ui.danger }
-
-        Gap {}
+        // Above the last blank line every row is always there and one line
+        // tall, so each stays in its place to be watched. A graphics card's
+        // name may take two, but it never changes.
         Name { text: qsTr("Frame") }
         Value { text: overlay.drawingLine }
         Name { text: qsTr("Load") }
@@ -336,8 +315,6 @@ Item {
         Value { text: overlay.graphicsLine }
 
         Gap {}
-        Name { text: qsTr("Sound") }
-        Value { text: overlay.soundLine }
         Name { text: qsTr("Tempo") }
         Value { text: overlay.tempoLine }
         // By the names formulas use, so a number here can be typed there.
@@ -372,12 +349,44 @@ Item {
                 }
             }
         }
-        Name { text: qsTr("Track"); visible: overlay.trackLine.length > 0 }
-        Value { text: overlay.trackLine; visible: overlay.trackLine.length > 0 }
 
         Gap {}
+        Name { text: qsTr("Clock") }
+        Value { text: overlay.clockLine }
+        Name { text: qsTr("Colors") }
+        Value { text: overlay.colorLine }
+        Name { text: qsTr("Visitors") }
+        Value { text: overlay.visitorLine }
         Name { text: qsTr("Next") }
         Value { text: overlay.nextLine }
+
+        // Below it is all that comes and goes or grows, by what it lists or
+        // by a long name. The change of preset, which comes and goes most,
+        // is the last line of all.
+        Gap {}
+        Name { text: qsTr("Preset") }
+        Value { text: overlay.presetLine }
+        Name { text: qsTr("Layers") }
+        Value { text: overlay.layerLine }
+        Name { text: qsTr("Live") }
+        Table {
+            items: overlay.driven
+            none: qsTr("nothing driven")
+            note: overlay.live.pixelCode ? qsTr("pixel code bends the motion") : ""
+        }
+        Name { text: qsTr("Variables"); visible: overlay.own.length > 0 }
+        Table { items: overlay.own; visible: overlay.own.length > 0 }
+        Name { text: qsTr("Mash-up"); visible: overlay.partsLine.length > 0 }
+        Value { text: overlay.partsLine; visible: overlay.partsLine.length > 0 }
+        Name { text: qsTr("File"); visible: overlay.stats.path.length > 0 }
+        // A path is cut in the middle rather than wrapped, which keeps the file's name.
+        Value { text: overlay.stats.path; visible: overlay.stats.path.length > 0; wrapMode: Text.NoWrap; elide: Text.ElideMiddle }
+        Name { text: qsTr("Problems"); visible: overlay.problemLine.length > 0; color: Ui.danger }
+        Value { text: overlay.problemLine; visible: overlay.problemLine.length > 0; color: Ui.danger }
+        Name { text: qsTr("Sound") }
+        Value { text: overlay.soundLine }
+        Name { text: qsTr("Track"); visible: overlay.trackLine.length > 0 }
+        Value { text: overlay.trackLine; visible: overlay.trackLine.length > 0 }
         Name { text: qsTr("Up next"); visible: overlay.upNextLine.length > 0 }
         Value { text: overlay.upNextLine; visible: overlay.upNextLine.length > 0 }
         Name { text: qsTr("Changing"); visible: overlay.changeLine.length > 0 }

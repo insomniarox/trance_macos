@@ -1,0 +1,51 @@
+{
+  "name": "Perseids",
+  "author": "Trance",
+  "description": "A meteor shower over dark hills, seen as you would lying on your back: every trail runs out from one point high overhead. The Milky Way is the music, the rumble glowing at the horizon and the cymbals at the top of the sky, and it lights up wherever its range sounds. Every kick lifts the glow behind the hills, and kicks, voices and snares each let go a meteor on the spot. The rumble charges a fireball, and the next hard beat sends it down and lights the whole sky.",
+  "palette": "amethyst",
+  "init": "seed = rand(50)\nfp = 2\ncharge = 0.4\nm0 = 9\nm1 = 9\nm2 = 9\nm3 = 9\nm4 = 9\nm5 = 9\nm6 = 9\nm7 = 9\nm8 = 9",
+  "frame": "p1r = palette_r(1/6)\np1g = palette_g(1/6)\np1b = palette_b(1/6)\np2r = palette_r(2/6)\np2g = palette_g(2/6)\np2b = palette_b(2/6)\np3r = palette_r(3/6)\np3g = palette_g(3/6)\np3b = palette_b(3/6)\np4r = palette_r(4/6)\np4g = palette_g(4/6)\np4b = palette_b(4/6)\np5r = palette_r(5/6)\np5g = palette_g(5/6)\np5b = palette_b(5/6)\nrx = 0.16*sin(time*0.05)\nry = 0.6 + 0.03*sin(time*0.07)\nsky = sky + dt*0.012\ncharge = charge + dt*0.13*min(sub_att, 2)\ngo = above(beat, 0.85)*above(charge, 1)\ncharge = min(charge, 1.2)*(1 - go)\nway = go > 0.5 ? (rand() < 0.5 ? -2.75 + rand(0.75) : -0.4 - rand(0.75)) : way\nfp = go > 0.5 ? 0 : fp + dt*0.8\nburn = smoothstep(0, 0.08, fp)*smoothstep(1.02, 0.94, fp)\nreach = 0.16/max(1 - 0.92*fp, 0.06)\nfx = rx + reach*cos(way)\nfy = ry + reach*sin(way)\nflare = max(flare*pow(0.12, dt), burn*(0.45 + 0.55*fp))\nhiss = hiss + (min(air, 2) - hiss)*min(1, dt*(min(air, 2) > hiss ? 40 : 9))\ntwinkle = 0.4 + 0.75*hiss\ne0 = e0 + (min(sub, 2.2) - e0)*min(1, dt*(min(sub, 2.2) > e0 ? 45 : 7))\ne1 = e1 + (min(low, 2.2) - e1)*min(1, dt*(min(low, 2.2) > e1 ? 45 : 7))\ne2 = e2 + (min(lowmid, 2.2) - e2)*min(1, dt*(min(lowmid, 2.2) > e2 ? 45 : 7))\ne3 = e3 + (min(highmid, 2.2) - e3)*min(1, dt*(min(highmid, 2.2) > e3 ? 45 : 7))\ne4 = e4 + (min(presence, 2.2) - e4)*min(1, dt*(min(presence, 2.2) > e4 ? 45 : 7))\ne5 = e5 + (min(air, 2.2) - e5)*min(1, dt*(min(air, 2.2) > e5 ? 45 : 7))\nthump = thump + (min(low, 2) - thump)*min(1, dt*(min(low, 2) > thump ? 40 : 7))\nc0 = low > 1.25 ? c0 : c0 + dt\nlet0 = above(low, 1.25)*above(c0, 0.06)\nc0 = c0*(1 - let0)\nq0 = mod(q0 + let0, 3)\nm0 = let0*equal(q0, 0) > 0.5 ? 0 : min(m0 + dt*1.7, 9)\nw0 = m0 == 0 ? rand(1) : w0\nm1 = let0*equal(q0, 1) > 0.5 ? 0 : min(m1 + dt*1.7, 9)\nw1 = m1 == 0 ? rand(1) : w1\nm2 = let0*equal(q0, 2) > 0.5 ? 0 : min(m2 + dt*1.7, 9)\nw2 = m2 == 0 ? rand(1) : w2\nc1 = highmid > 1.25 ? c1 : c1 + dt\nlet1 = above(highmid, 1.25)*above(c1, 0.06)\nc1 = c1*(1 - let1)\nq1 = mod(q1 + let1, 3)\nm3 = let1*equal(q1, 0) > 0.5 ? 0 : min(m3 + dt*2.1, 9)\nw3 = m3 == 0 ? rand(1) : w3\nm4 = let1*equal(q1, 1) > 0.5 ? 0 : min(m4 + dt*2.1, 9)\nw4 = m4 == 0 ? rand(1) : w4\nm5 = let1*equal(q1, 2) > 0.5 ? 0 : min(m5 + dt*2.1, 9)\nw5 = m5 == 0 ? rand(1) : w5\nc2 = presence > 1.25 ? c2 : c2 + dt\nlet2 = above(presence, 1.25)*above(c2, 0.06)\nc2 = c2*(1 - let2)\nq2 = mod(q2 + let2, 3)\nm6 = let2*equal(q2, 0) > 0.5 ? 0 : min(m6 + dt*3.4, 9)\nw6 = m6 == 0 ? rand(1) : w6\nm7 = let2*equal(q2, 1) > 0.5 ? 0 : min(m7 + dt*3.4, 9)\nw7 = m7 == 0 ? rand(1) : w7\nm8 = let2*equal(q2, 2) > 0.5 ? 0 : min(m8 + dt*3.4, 9)\nw8 = m8 == 0 ? rand(1) : w8",
+  "feedback": {
+    "decay": 0.955,
+    "drain": 0.002,
+    "blur": 0.12,
+    "edge": "black"
+  },
+  "layers": [
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 468,
+      "smooth": 0,
+      "thickness": 1,
+      "blend": "max",
+      "color": "palette(0.833)",
+      "alpha": 1,
+      "point": "k = floor(i/52)\ns = (i - k*52)/51\nkind = floor(k/3)\nage = choose(k, m0, m1, m2, m3, m4, m5, m6, m7, m8)\nroll = choose(k, w0, w1, w2, w3, w4, w5, w6, w7, w8)\nan = -3.3 + 3.45*fract(roll + 0.5*floor(roll*7.3))\nborn = 0.04 + 0.2*fract(roll*13.7)\ndeep = 0.36 - 0.27*min(age, 1) + s*choose(kind, 0.16, 0.26, 0.2)*min(age*3 + 0.15, 1)\nfar = born/deep\nx = rx + far*cos(an)\ny = ry + far*sin(an)\nhot = smoothstep(1.0, 0.75, age)\na = hot*(1 - s)*(1 - s)*above(i - k*52, 0.5)*below(s, 0.999)*choose(kind, 1, 0.95, 0.8)\nsize = choose(kind, 1.7, 1, 0.65)*(1 - 0.8*s)*(2 + 0.6/deep)*(1 + 0.8*exp(-7*age))*smoothstep(-0.02, 0.16, s)*1.25\nr = mix(p5r, p3r, s)\ng = mix(p5g, p3g, s)\nb = mix(p5b, p3b, s)"
+    },
+    {
+      "type": "particles",
+      "emit": "point",
+      "x": "fx",
+      "y": "fy",
+      "area": 0.02,
+      "count": 300,
+      "rate": "420*burn*fp*fp",
+      "speed": 0.012,
+      "gravity": 0.02,
+      "drag": 0.8,
+      "life": 1.3,
+      "size": 2.2,
+      "color": "palette(0.833 - 0.3*t)",
+      "alpha": 0.8,
+      "blend": "add"
+    }
+  ],
+  "post": {
+    "bloom": 0.7,
+    "bloomThreshold": 0.5,
+    "vignette": 0.35,
+    "grain": 0.015
+  },
+  "shade": "dfl = length(x - fx, y - fy)\nal = (x - rx)*cos(way) + (y - ry)*sin(way)\nac = (y - ry)*cos(way) - (x - rx)*sin(way)\nback = reach - al\nwd = 0.004 + 0.022*smoothstep(0.1, 1.9, al)*(0.35 + 0.65*exp(-3*max(back, 0)))\ntrain = smoothstep(-0.02, 0.03, back)*smoothstep(0.12, 0.5, al)*(exp(-ac*ac/(wd*wd))*(0.25 + 1.1*exp(-2.6*max(back, 0))) + 0.22*exp(-abs(ac)/(4*wd)))*min(1, 1.6*flare)\nlit = flare*(0.4 + 1.1*exp(-1.6*dfl) + 0.5*exp(-7*dfl))\nhead = burn*(exp(-dfl*dfl*1400*(1.05 - 0.9*fp)) + 0.45*exp(-dfl*(26 - 14*fp)))\nk = smoothstep(0.7, -0.95, y)\nbr = mix(0.55*p1r, 0.75*p2r, k*k) + lit*(0.55*p2r + 0.3*p3r)\nbg = mix(0.55*p1g, 0.75*p2g, k*k) + lit*(0.55*p2g + 0.3*p3g)\nbb = mix(0.55*p1b, 0.75*p2b, k*k) + lit*(0.55*p2b + 0.3*p3b)\nalong = x*0.83 + y*0.56\nacross = y*0.83 - x*0.56 + 0.12 + 0.16*(noise(along*1.3 + 4) - 0.5)\ncl = noise(along*2.1 + sky + 9, across*4.2)*0.55 + noise(along*5.3 + 2, across*9.1 + sky)*0.3 + noise(along*13, across*19 + 5)*0.15\nhaze = exp(-3.2*max(y + 0.75, 0))\nbr = br + haze*(0.06 + 0.3*thump*thump)*p4r\nbg = bg + haze*(0.06 + 0.3*thump*thump)*p4g\nbb = bb + haze*(0.06 + 0.3*thump*thump)*p4b\npos = clamp((along + 0.95)/2.5 + 0.12*(cl - 0.5), 0, 0.999)*5\nsoft = pos - floor(pos)\nsoft = soft*soft*(3 - 2*soft)\nheard = mix(choose(pos, e0, e1, e2, e3, e4, e5), choose(pos + 1, e0, e1, e2, e3, e4, e5), soft)\nmilk = exp(-9*across*across)*smoothstep(0.25, 0.8, cl)\nrift = exp(-60*(across + 0.05*cl)*(across + 0.05*cl))*smoothstep(0.35, 0.6, noise(along*3.4 + 30, across*3))\nmilk = milk*(1 - 0.75*rift)*(0.12 + 0.8*heard*heard)*0.75\ncore = cl*cl*exp(-40*across*across)\nbr = br + milk*(mix(p2r, p3r, cl) + p4r*0.7*core)\nbg = bg + milk*(mix(p2g, p3g, cl) + p4g*0.7*core)\nbb = bb + milk*(mix(p2b, p3b, cl) + p4b*0.7*core)\ntx = x*21.3 + y*13.1 + 90\nty = y*21.3 - x*13.1 + 90\ngx = floor(tx)\ngy = floor(ty)\nh1 = fract(sin(gx*12.99 + gy*78.23 + seed)*43758.5)\nh2 = fract(h1*917.3)\nh3 = fract(h1*3571.7)\nds = length(fract(tx) - 0.15 - 0.7*h2, fract(ty) - 0.15 - 0.7*h3)\ns1 = above(h1, 0.7)*(0.25 + 0.75*h2*h3)*exp(-ds*ds*110)*(0.7 + 0.3*sin(mod(time*(1 + 3*h3), tau) + 40*h2))\ntx = x*7.6 - y*4.8 + 40.4\nty = y*7.6 + x*4.8 + 40.2\ngx = floor(tx)\ngy = floor(ty)\nh1 = fract(sin(gx*39.35 + gy*11.14 + seed)*24634.6)\nh2 = fract(h1*917.3)\nh3 = fract(h1*3571.7)\nds = length(fract(tx) - 0.2 - 0.6*h2, fract(ty) - 0.2 - 0.6*h3)\ns2 = above(h1, 0.68)*(exp(-ds*ds*420) + 0.16*exp(-ds*14))*(0.4 + 0.6*h2)*(0.65 + 0.35*sin(mod(time*(1.5 + 4*h3), tau) + 40*h2))\ns = (s1*(0.55 + 0.6*milk) + s2)*twinkle*smoothstep(-0.9, -0.4, y)\nfar = -0.84 + 0.24*noise(x*1.1 + seed) + 0.05*noise(x*4.3 + seed)\nnear = -1.0 + 0.2*noise(x*0.9 + seed + 20) + 0.03*noise(x*7 + seed) + 0.015*noise(x*31)\nm1 = smoothstep(0.004, -0.004, y - far)\nm2 = smoothstep(0.004, -0.004, y - near)\nr = (r + br + (s + 1.4*head)*p5r + train*mix(p3r, p5r, train))*(1 - m1) + m1*(1 - m2)*(0.32*p2r + lit*0.5*p3r) + m2*(0.35*p1r + lit*0.2*p2r)\ng = (g + bg + (s + 1.4*head)*p5g + train*mix(p3g, p5g, train))*(1 - m1) + m1*(1 - m2)*(0.32*p2g + lit*0.5*p3g) + m2*(0.35*p1g + lit*0.2*p2g)\nb = (b + bb + (s + 1.4*head)*p5b + train*mix(p3b, p5b, train))*(1 - m1) + m1*(1 - m2)*(0.32*p2b + lit*0.5*p3b) + m2*(0.35*p1b + lit*0.2*p2b)"
+}

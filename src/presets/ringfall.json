@@ -1,0 +1,74 @@
+{
+  "name": "Ringfall",
+  "author": "Trance",
+  "description": "A heavy ring turning in the dark, hot where the music is loud, the bass at its back and the treble at its front. Sparks drip off the hot places and fall past its far side and through its hole, down out of sight. It heats up as the music goes on, until a hard beat spins it round and it throws the whole heat off at once.",
+  "palette": "copper",
+  "frame": "idle = idle + (below(vol_att, 0.05) - idle)*min(1, dt*(vol_att < 0.05 ? 1.2 : 8))\nlo = lo + (min(bass, 2) - lo)*min(1, dt*(min(bass, 2) > lo ? 20 : 4))\nlo_s = lo + idle*(0.45 + 0.4*sin(time*0.9 - 0))\ncharge = min(charge + dt*0.075*min(vol_att, 2), 1.1)\ngo = above(beat, 0.85)*above(charge, 1)\ncharge = charge*(1 - go)\nburst = max(burst*exp(-dt*1.2), go)\nspin = spin + dt*(0.45 + 0.25*min(bass_att, 2) + 9*burst*burst)\ntip = 0.95 + 0.4*sin(time*0.23)\nglow = glow + (lo_s + 2*burst - glow)*min(1, dt*3)",
+  "feedback": {
+    "decay": 0.78,
+    "blur": 0.12,
+    "edge": "black"
+  },
+  "layers": [
+    {
+      "type": "shape",
+      "sides": 64,
+      "y": -1.02,
+      "radius": "1.1 + 0.15*glow",
+      "color": "palette(0.55)",
+      "alpha": "0.12 + 0.12*glow + 0.15*charge",
+      "color2": "palette(0.3)",
+      "alpha2": 0,
+      "blend": "max"
+    },
+    {
+      "type": "mesh",
+      "shape": "torus",
+      "detail": 3,
+      "map": "around",
+      "bins": 14,
+      "low": 40,
+      "high": 6000,
+      "tilt": 12,
+      "smooth": 0.6,
+      "fade": 0.6,
+      "radius": 0.62,
+      "height": 0.1,
+      "y": 0.22,
+      "yaw": "spin",
+      "pitch": "tip",
+      "roll": 0.2,
+      "distance": 3,
+      "solid": true,
+      "fill": 1,
+      "thickness": 0,
+      "blend": "over",
+      "fog": 0.35,
+      "alpha": 1,
+      "color": "rgb(0.17 + 1.3*pow(v, 1.6) + 0.25*charge*charge + 0.3*idle*(0.5 + 0.5*sin(time*0.9 + t*4)), 0.09 + 0.8*v*v*v + 0.10*charge*charge, 0.10 + 0.55*pow(v, 5))"
+    },
+    {
+      "type": "particles",
+      "emit": "wave",
+      "count": 4000,
+      "rate": "160 + 500*lo_s + 900*beat + 1800*burst",
+      "speed": "0.06 + 1.3*burst",
+      "drag": 0.25,
+      "gravity": 1.5,
+      "life": 2.4,
+      "size": 2.8,
+      "streak": 0.045,
+      "y": 0.22,
+      "depth": 1.4,
+      "distance": 3,
+      "fog": 0.55,
+      "color": "rgb(1, 0.93 - 0.75*t, 0.8 - 1.1*min(t, 0.7))",
+      "alpha": 1
+    }
+  ],
+  "post": {
+    "bloom": 0.8,
+    "bloomThreshold": 0.45,
+    "vignette": 0.35
+  }
+}

@@ -1,0 +1,112 @@
+{
+  "name": "Glitch",
+  "author": "Trance",
+  "description": "Bright rings travel outward while the picture that carries them falls apart. Block by block it loses the signal: a lost block holds on to what it last showed, and the bass drags that across its neighbors in smears. The snares tear the rows sideways. The more the music builds, the more is lost, until a hard beat brings the whole picture back at once, clean and cut to a new figure.",
+  "palette": "neon",
+  "init": "seed = rand(50)\nlobes = 3 + int(rand(3))\nhue1 = rand(1)\ncharge = 0.25",
+  "frame": "charge = min(charge + dt*(0.02 + 0.09*min(vol_att, 2)), 1)\ngo1 = above(beat, 0.8)*above(charge, 0.999)\ncharge = go1 > 0.5 ? 0 : charge\nhit = go1 > 0.5 ? 1 : hit*exp(-dt*3)\nseed = go1 > 0.5 ? rand(50) : seed\nlobes = go1 > 0.5 ? 2 + mod(lobes, 5) : lobes\nhue1 = go1 > 0.5 ? hue1 + 0.31 : hue1 + dt*0.01\nshare = 0.06 + 0.6*charge\nvs = mod(beats, 97)*1.37\ndrag = 0.0015 + 0.011*min(bass, 2)*min(bass, 2)*0.5\ntear = 0.1*max(min(presence, 2.5) - 1.1, 0)\ntrip = trip + dt*(0.03 + 0.05*min(mid_att, 2) + 0.5*hit)\nturn = turn + dt*(0.1 + 0.25*min(highmid_att, 2))",
+  "feedback": {
+    "decay": 0.5,
+    "drain": 0,
+    "edge": "mirror"
+  },
+  "pixel": "bx = floor(x*9)\nby = floor(y*9)\nlost = below(noise(bx*0.33 + seed, by*5.37 + seed), share)\nway = floor(noise(bx*3.7 + vs, by*2.9 + 7)*24)*pi/4\npull = drag*(0.3 + 1.4*noise(bx*1.9, by*4.3 + vs))\ndx = lost*pull*cos(way)\ndy = lost*pull*sin(way)\ndecay = lost > 0.5 ? 0.999 : 0.5",
+  "layers": [
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 360,
+      "smooth": 0.6,
+      "thickness": 62,
+      "color": "palette(0/8 + hue1 + 0.12*sin(t*tau))",
+      "alpha": 1,
+      "blend": "over",
+      "point": "go = fract(0/8 + trip)\nrr = 2.4*go*go + 0.03\nth = t*tau\nrr = rr*(1 + 0.2*cos(th*lobes + turn + 2.2*go) + 0.05*v)\nx = rr*cos(th + 0.5*turn)\ny = rr*sin(th + 0.5*turn)\nslip = noise(floor(y*9)*3.71, vs)\nx = x + tear*(above(slip, 0.6) - below(slip, 0.36))\nbx = floor(x*9)\nby = floor(y*9)\nlost = below(noise(bx*0.33 + seed, by*5.37 + seed), share)\nsize = size*(0.08 + 1.1*go)*(0.6 + 0.4*min(sub_att, 2))\na = lost > 0.5 ? 0 : a*min(go*8, 1)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 360,
+      "smooth": 0.6,
+      "thickness": 62,
+      "color": "palette(1/8 + hue1 + 0.12*sin(t*tau))",
+      "alpha": 1,
+      "blend": "over",
+      "point": "go = fract(1/8 + trip)\nrr = 2.4*go*go + 0.03\nth = t*tau\nrr = rr*(1 + 0.2*cos(th*lobes + turn + 2.2*go) + 0.05*v)\nx = rr*cos(th + 0.5*turn)\ny = rr*sin(th + 0.5*turn)\nslip = noise(floor(y*9)*3.71, vs)\nx = x + tear*(above(slip, 0.6) - below(slip, 0.36))\nbx = floor(x*9)\nby = floor(y*9)\nlost = below(noise(bx*0.33 + seed, by*5.37 + seed), share)\nsize = size*(0.08 + 1.1*go)*(0.6 + 0.4*min(low_att, 2))\na = lost > 0.5 ? 0 : a*min(go*8, 1)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 360,
+      "smooth": 0.6,
+      "thickness": 62,
+      "color": "palette(2/8 + hue1 + 0.12*sin(t*tau))",
+      "alpha": 1,
+      "blend": "over",
+      "point": "go = fract(2/8 + trip)\nrr = 2.4*go*go + 0.03\nth = t*tau\nrr = rr*(1 + 0.2*cos(th*lobes + turn + 2.2*go) + 0.05*v)\nx = rr*cos(th + 0.5*turn)\ny = rr*sin(th + 0.5*turn)\nslip = noise(floor(y*9)*3.71, vs)\nx = x + tear*(above(slip, 0.6) - below(slip, 0.36))\nbx = floor(x*9)\nby = floor(y*9)\nlost = below(noise(bx*0.33 + seed, by*5.37 + seed), share)\nsize = size*(0.08 + 1.1*go)*(0.6 + 0.4*min(lowmid_att, 2))\na = lost > 0.5 ? 0 : a*min(go*8, 1)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 360,
+      "smooth": 0.6,
+      "thickness": 62,
+      "color": "palette(3/8 + hue1 + 0.12*sin(t*tau))",
+      "alpha": 1,
+      "blend": "over",
+      "point": "go = fract(3/8 + trip)\nrr = 2.4*go*go + 0.03\nth = t*tau\nrr = rr*(1 + 0.2*cos(th*lobes + turn + 2.2*go) + 0.05*v)\nx = rr*cos(th + 0.5*turn)\ny = rr*sin(th + 0.5*turn)\nslip = noise(floor(y*9)*3.71, vs)\nx = x + tear*(above(slip, 0.6) - below(slip, 0.36))\nbx = floor(x*9)\nby = floor(y*9)\nlost = below(noise(bx*0.33 + seed, by*5.37 + seed), share)\nsize = size*(0.08 + 1.1*go)*(0.6 + 0.4*min(highmid_att, 2))\na = lost > 0.5 ? 0 : a*min(go*8, 1)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 360,
+      "smooth": 0.6,
+      "thickness": 62,
+      "color": "palette(4/8 + hue1 + 0.12*sin(t*tau))",
+      "alpha": 1,
+      "blend": "over",
+      "point": "go = fract(4/8 + trip)\nrr = 2.4*go*go + 0.03\nth = t*tau\nrr = rr*(1 + 0.2*cos(th*lobes + turn + 2.2*go) + 0.05*v)\nx = rr*cos(th + 0.5*turn)\ny = rr*sin(th + 0.5*turn)\nslip = noise(floor(y*9)*3.71, vs)\nx = x + tear*(above(slip, 0.6) - below(slip, 0.36))\nbx = floor(x*9)\nby = floor(y*9)\nlost = below(noise(bx*0.33 + seed, by*5.37 + seed), share)\nsize = size*(0.08 + 1.1*go)*(0.6 + 0.4*min(presence_att, 2))\na = lost > 0.5 ? 0 : a*min(go*8, 1)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 360,
+      "smooth": 0.6,
+      "thickness": 62,
+      "color": "palette(5/8 + hue1 + 0.12*sin(t*tau))",
+      "alpha": 1,
+      "blend": "over",
+      "point": "go = fract(5/8 + trip)\nrr = 2.4*go*go + 0.03\nth = t*tau\nrr = rr*(1 + 0.2*cos(th*lobes + turn + 2.2*go) + 0.05*v)\nx = rr*cos(th + 0.5*turn)\ny = rr*sin(th + 0.5*turn)\nslip = noise(floor(y*9)*3.71, vs)\nx = x + tear*(above(slip, 0.6) - below(slip, 0.36))\nbx = floor(x*9)\nby = floor(y*9)\nlost = below(noise(bx*0.33 + seed, by*5.37 + seed), share)\nsize = size*(0.08 + 1.1*go)*(0.6 + 0.4*min(air_att, 2))\na = lost > 0.5 ? 0 : a*min(go*8, 1)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 360,
+      "smooth": 0.6,
+      "thickness": 62,
+      "color": "palette(6/8 + hue1 + 0.12*sin(t*tau))",
+      "alpha": 1,
+      "blend": "over",
+      "point": "go = fract(6/8 + trip)\nrr = 2.4*go*go + 0.03\nth = t*tau\nrr = rr*(1 + 0.2*cos(th*lobes + turn + 2.2*go) + 0.05*v)\nx = rr*cos(th + 0.5*turn)\ny = rr*sin(th + 0.5*turn)\nslip = noise(floor(y*9)*3.71, vs)\nx = x + tear*(above(slip, 0.6) - below(slip, 0.36))\nbx = floor(x*9)\nby = floor(y*9)\nlost = below(noise(bx*0.33 + seed, by*5.37 + seed), share)\nsize = size*(0.08 + 1.1*go)*(0.6 + 0.4*min(sub_att, 2))\na = lost > 0.5 ? 0 : a*min(go*8, 1)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 360,
+      "smooth": 0.6,
+      "thickness": 62,
+      "color": "palette(7/8 + hue1 + 0.12*sin(t*tau))",
+      "alpha": 1,
+      "blend": "over",
+      "point": "go = fract(7/8 + trip)\nrr = 2.4*go*go + 0.03\nth = t*tau\nrr = rr*(1 + 0.2*cos(th*lobes + turn + 2.2*go) + 0.05*v)\nx = rr*cos(th + 0.5*turn)\ny = rr*sin(th + 0.5*turn)\nslip = noise(floor(y*9)*3.71, vs)\nx = x + tear*(above(slip, 0.6) - below(slip, 0.36))\nbx = floor(x*9)\nby = floor(y*9)\nlost = below(noise(bx*0.33 + seed, by*5.37 + seed), share)\nsize = size*(0.08 + 1.1*go)*(0.6 + 0.4*min(low_att, 2))\na = lost > 0.5 ? 0 : a*min(go*8, 1)"
+    }
+  ],
+  "post": {
+    "chroma": "0.25 + 0.5*charge + 1.2*hit",
+    "bloom": "0.4 + 0.6*hit",
+    "bloomThreshold": 0.6,
+    "vignette": 0.2,
+    "scanlines": 0.12
+  },
+  "shade": "bx = floor(x*9)\nby = floor(y*9)\nlost = below(noise(bx*0.33 + seed, by*5.37 + seed), share)\nodd = noise(bx*2.3 + vs, by*6.1 + seed)\nswap = lost*above(odd, 0.66)\nwave1 = sign(cos((x*9 - bx)*pi*floor(2 + 5*noise(bx*4.1, by*1.7)))*cos((y*9 - by)*pi*floor(1 + 4*noise(by*3.3, bx*2.9))))\ngrit = lost*below(odd, 0.27)*0.3*wave1\nr0 = r\nr = mix(r, g, swap)*(1 + grit) + 0.1*hit*lum\ng = mix(g, b, swap)*(1 + grit) + 0.1*hit*lum\nb = mix(b, r0, swap)*(1 + grit) + 0.1*hit*lum"
+}

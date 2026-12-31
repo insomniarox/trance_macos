@@ -1,0 +1,48 @@
+{
+  "name": "Thermochrome",
+  "author": "Trance",
+  "description": "A wall of heat-sensitive glass with a bright light rushing behind it. Cold tiles are violet and clear, hot ones glow and shut the light out. Each range of the sound is a hot spot wandering over the wall, and the whole wall warms as the music plays on, until it is sealed. Then a hard beat sends the cold through it from the middle, and it all opens at once.",
+  "palette": "nova",
+  "init": "ph = rand(6)\ncharge = 0.25\nfront = 9",
+  "frame": "idle = idle + (below(vol_att, 0.05) - idle)*min(1, dt*(vol_att < 0.05 ? 1.2 : 8))\ne0 = e0 + (min(sub, 2) + idle*(0.6 + 0.5*sin(time*0.8 + 0*1.9)) - e0)*min(1, dt*(min(sub, 2) > e0 ? 30 : 5))\ne1 = e1 + (min(low, 2) + idle*(0.6 + 0.5*sin(time*0.8 + 1*1.9)) - e1)*min(1, dt*(min(low, 2) > e1 ? 30 : 5))\ne2 = e2 + (min(lowmid, 2) + idle*(0.6 + 0.5*sin(time*0.8 + 2*1.9)) - e2)*min(1, dt*(min(lowmid, 2) > e2 ? 30 : 5))\ne3 = e3 + (min(highmid, 2) + idle*(0.6 + 0.5*sin(time*0.8 + 3*1.9)) - e3)*min(1, dt*(min(highmid, 2) > e3 ? 30 : 5))\ne4 = e4 + (min(presence, 2) + idle*(0.6 + 0.5*sin(time*0.8 + 4*1.9)) - e4)*min(1, dt*(min(presence, 2) > e4 ? 30 : 5))\ne5 = e5 + (min(air, 2) + idle*(0.6 + 0.5*sin(time*0.8 + 5*1.9)) - e5)*min(1, dt*(min(air, 2) > e5 ? 30 : 5))\nx0 = aspect*0.35*sin(time*0.11 + 0 + ph)\ny0 = 0.35*cos(time*0.13 + 1)\nx1 = aspect*0.8*sin(time*0.09 + 2.1 + ph)\ny1 = 0.6*cos(time*0.12 + 4)\nx2 = aspect*0.8*sin(time*0.1 + 4.2 + ph)\ny2 = 0.6*cos(time*0.1 + 0.6)\nx3 = aspect*0.85*sin(time*0.12 + 1 + ph)\ny3 = 0.7*cos(time*0.14 + 2.8)\nx4 = aspect*0.85*sin(time*0.13 + 3.3 + ph)\ny4 = 0.7*cos(time*0.11 + 5)\nx5 = aspect*0.9*sin(time*0.14 + 5.2 + ph)\ny5 = 0.75*cos(time*0.12 + 3.4)\ncharge = min(charge + dt*(0.015 + 0.075*min(vol_att, 2)), 1)\ngo = above(beat, 0.82)*above(charge, 0.999)\ncharge = go > 0.5 ? 0 : charge\nfront = go > 0.5 ? 0 : min(front + dt*3.4, 9)\nrush = rush + dt*(0.1 + 0.22*min(vol_att, 2) + 0.9*exp(-front))\nkick = max(kick - dt*3, beat)",
+  "feedback": {
+    "decay": 0.3
+  },
+  "layers": [
+    {
+      "type": "shape",
+      "sides": 6,
+      "instances": 14,
+      "blend": "max",
+      "alpha": 0,
+      "alpha2": 0,
+      "border": "palette(0.875 - 0.1*fract(n/14 + rush))",
+      "borderAlpha": "min(4*fract(n/14 + rush), 1)",
+      "borderWidth": "4 + 36*sqr(fract(n/14 + rush))*(0.7 + 0.5*kick)",
+      "radius": "2.6*sqr(fract(n/14 + rush))",
+      "angle": "0.12*sin(time*0.2)"
+    },
+    {
+      "type": "shape",
+      "sides": 6,
+      "instances": 230,
+      "blend": "over",
+      "radius": 0.139,
+      "x": "(floor(n/10) - 11)*0.2175",
+      "y": "(mod(n, 10) - 4.5 + 0.5*mod(floor(n/10), 2))*0.2511",
+      "color": "palette(0.03 + 0.84*clamp(0.62*(length(x, y) < front ? charge : 1) + 0.42*(e0*exp(-3*(sqr(x - x0) + sqr(y - y0))) + e1*exp(-5*(sqr(x - x1) + sqr(y - y1))) + e2*exp(-6*(sqr(x - x2) + sqr(y - y2))) + e3*exp(-8*(sqr(x - x3) + sqr(y - y3))) + e4*exp(-9*(sqr(x - x4) + sqr(y - y4))) + e5*exp(-11*(sqr(x - x5) + sqr(y - y5)))), 0, 1))",
+      "alpha": "0.3 + 0.7*smoothstep(-0.1, 0.4, r - b)",
+      "color2": "black",
+      "alpha2": "a",
+      "code": "r2 = 0.62*r\ng2 = 0.42*g\nb2 = 0.8*b",
+      "border": "palette(0.2)",
+      "borderAlpha": "1.1 - a",
+      "borderWidth": 2
+    }
+  ],
+  "post": {
+    "bloom": 0.35,
+    "bloomThreshold": 0.7,
+    "vignette": 0.3
+  }
+}

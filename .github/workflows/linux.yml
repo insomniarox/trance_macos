@@ -114,6 +114,7 @@ jobs:
       # tests, on one thread, so it runs beside them; -n keeps the two
       # displays apart.
       - name: Test
+        id: test
         run: |
           cmake --build build --target trance_tests -j"$(nproc)"
           cd build/tests
@@ -124,12 +125,11 @@ jobs:
           xvfb-run -a ../../tests/pipewire-sandbox env TRANCE_TEST_HEARS=1 ./trance_tests $rest 2>&1 | tee test.log || failed=1
           wait $! || failed=1
           cat draw.log
-          if [ $failed = 1 ]; then exit 1; fi
-          skipped=$(cat test.log draw.log | sed -n 's/^SKIP   : TranceTests::\([A-Za-z0-9_]*\)(.*/\1/p' | grep -vxF -f <(printf '%s\n' $SKIPS_ALLOWED) || true)
-          if [ -n "$skipped" ]; then
-            echo "::error title=Skipped::Tests this run was to try were skipped:" $skipped
-            exit 1
-          fi
+          exit $failed
+
+      - name: Results
+        if: ${{ !cancelled() && steps.test.conclusion != 'skipped' }}
+        run: tests/results build/tests/test.log build/tests/draw.log
 
       - name: Commands
         run: |
@@ -191,16 +191,13 @@ jobs:
       # too: the tests that hear, and the window's source changes. A window
       # that never listened fails it.
       - name: ThreadSanitizer
+        id: test
         run: tests/pipewire-sandbox env TRANCE_TEST_HEARS=1 bin/tsan
 
       # bin/tsan keeps the tests' results beside them.
-      - name: Skips
-        run: |
-          skipped=$(sed -n 's/^SKIP   : TranceTests::\([A-Za-z0-9_]*\)(.*/\1/p' build-tsan/tests/results.txt | grep -vxF -f <(printf '%s\n' $SKIPS_ALLOWED) || true)
-          if [ -n "$skipped" ]; then
-            echo "::error title=Skipped::Tests this run was to try were skipped:" $skipped
-            exit 1
-          fi
+      - name: Results
+        if: ${{ !cancelled() && steps.test.conclusion != 'skipped' }}
+        run: tests/results build-tsan/tests/results.txt
 
       - uses: actions/upload-artifact@v7
         if: failure()
@@ -239,6 +236,7 @@ jobs:
       # thread, so it runs beside them. -n keeps the two displays apart. The
       # leaks are off for the list only, which they would cut short.
       - name: Test
+        id: test
         run: |
           cd build-asan/tests
           export QT_QPA_PLATFORM=offscreen
@@ -248,12 +246,11 @@ jobs:
           xvfb-run -a ../../tests/pipewire-sandbox env TRANCE_TEST_HEARS=1 ./trance_tests $rest 2>&1 | tee test.log || failed=1
           wait $! || failed=1
           cat draw.log
-          if [ $failed = 1 ]; then exit 1; fi
-          skipped=$(cat test.log draw.log | sed -n 's/^SKIP   : TranceTests::\([A-Za-z0-9_]*\)(.*/\1/p' | grep -vxF -f <(printf '%s\n' $SKIPS_ALLOWED) || true)
-          if [ -n "$skipped" ]; then
-            echo "::error title=Skipped::Tests this run was to try were skipped:" $skipped
-            exit 1
-          fi
+          exit $failed
+
+      - name: Results
+        if: ${{ !cancelled() && steps.test.conclusion != 'skipped' }}
+        run: tests/results build-asan/tests/test.log build-asan/tests/draw.log
 
   # The oldest Qt Trance says it builds with (CMakeLists.txt asks for 6.8), so
   # that nothing newer creeps in unnoticed, built by Clang rather than GCC.
@@ -310,10 +307,10 @@ jobs:
       # with WirePlumber 0.4), so the listening is tried on what an LTS
       # release has too.
       - name: Test
+        id: test
         run: |
           xvfb-run -a tests/pipewire-sandbox env TRANCE_TEST_HEARS=1 bin/test 2>&1 | tee test.log
-          skipped=$(sed -n 's/^SKIP   : TranceTests::\([A-Za-z0-9_]*\)(.*/\1/p' test.log | grep -vxF -f <(printf '%s\n' $SKIPS_ALLOWED) || true)
-          if [ -n "$skipped" ]; then
-            echo "::error title=Skipped::Tests this run was to try were skipped:" $skipped
-            exit 1
-          fi
+
+      - name: Results
+        if: ${{ !cancelled() && steps.test.conclusion != 'skipped' }}
+        run: tests/results test.log

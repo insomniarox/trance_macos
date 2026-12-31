@@ -45,7 +45,9 @@ public:
 
     // Writes the preset to the user's folder, atomically, and returns the
     // path; an empty string and a message when it can't.
-    QString save(const QJsonObject &preset, QString *error);
+    // `replacing` is the file this one takes the place of, if any, whose name
+    // it may have.
+    QString save(const QJsonObject &preset, QString *error, const QString &replacing = {});
     bool remove(const QString &name, QString *error);
     static QString slug(const QString &name);
 

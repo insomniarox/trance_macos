@@ -1,0 +1,40 @@
+{
+  "name": "Snare Roll",
+  "author": "Trance",
+  "description": "Three fans of laser light cut through drifting smoke and jump to a new angle on every beat. Each starts as a pair of beams, and as the music builds every beam splits in two, and again, and again, like the drum roll before a drop. Then a hard beat throws all three fans wide open, white hot, and the roll starts over. The kick thickens the smoke and snaps the fans open, and each fan brightens with its own range.",
+  "palette": [
+    "#ff1493",
+    "#ffb000",
+    "#00e5ff",
+    "#5a2bff"
+  ],
+  "init": "charge = 0.45\nfan = 1.3",
+  "frame": "car = palette_r(0)\ncag = palette_g(0)\ncab = palette_b(0)\ncbr = palette_r(1/4)\ncbg = palette_g(1/4)\ncbb = palette_b(1/4)\nccr = palette_r(2/4)\nccg = palette_g(2/4)\nccb = palette_b(2/4)\ncdr = palette_r(3/4)\ncdg = palette_g(3/4)\ncdb = palette_b(3/4)\ngo = above(beat, 0.8)*above(charge, 0.999)\ncharge = go > 0.5 ? 0 : min(charge + dt*(0.02 + 0.09*min(vol_att, 2)), 1)\nflash = go > 0.5 ? 1 : max(flash - dt*0.95, 0)\ncharge = flash > 0 ? 0 : charge\nkick = max(kick*exp(-dt*7), beat*beat)\nroll = flash > 0 ? 5 : 1 + 3.999*pow(charge, 1.3)\nmany = pow(2, floor(roll))\nsplit = flash > 0 ? 0 : smoothstep(0, 0.4, fract(roll))\npower = flash > 0 ? 1.9*smoothstep(0, 0.7, flash) : smoothstep(0, 0.04, charge)*(1 + 0.25*kick)\nfan = flash > 0 ? fan + (3 - fan)*min(1, dt*7) : charge < 0.01 ? 0.5 : fan + (0.5 + 0.9*charge - fan)*min(1, dt*2)\nstep1 = beats*2.399\nhop1 = 0.5*sin(step1)\nhop2 = 0.62*sin(step1*1.7 + 1)\nfan0 = fan0 + (min(low, 2) - fan0)*min(1, dt*(min(low, 2) > fan0 ? 45 : 8))\nfan1 = fan1 + (min(highmid, 2) - fan1)*min(1, dt*(min(highmid, 2) > fan1 ? 45 : 8))\nfan2 = fan2 + (min(presence, 2) - fan2)*min(1, dt*(min(presence, 2) > fan2 ? 45 : 8))\nhaze = haze + dt*(0.1 + 0.12*min(bass_att, 2))\nchop = beats*3.7\naim = aim + (hop1 - aim)*min(1, dt*16)\naim2 = aim2 + (hop2 - aim2)*min(1, dt*16)\nopen = 1 + 0.35*kick*below(flash, 0.01)\nco0 = cos(1.571 - 0.42 + aim)\nsi0 = sin(1.571 - 0.42 + aim)\nco1 = cos(1.571 + 0.42 - aim)\nsi1 = sin(1.571 + 0.42 - aim)\nco2 = cos(aim2 - 1.571)\nsi2 = sin(aim2 - 1.571)",
+  "feedback": {
+    "decay": 0.86,
+    "edge": "black"
+  },
+  "layers": [
+    {
+      "type": "particles",
+      "emit": "screen",
+      "count": 900,
+      "rate": "70 + 1400*above(flash, 0.7)",
+      "speed": "0.04 + 0.5*flash",
+      "gravity": 0.12,
+      "drag": 1.5,
+      "field": 0.25,
+      "life": 2.2,
+      "size": 3.5,
+      "color": "palette(0.25*floor(i*3))",
+      "alpha": "0.35 + 0.65*flash",
+      "blend": "add"
+    }
+  ],
+  "post": {
+    "bloom": "0.6 + 0.4*flash",
+    "bloomThreshold": 0.6,
+    "vignette": 0.3
+  },
+  "shade": "fog = noise(x*1.5 + y*0.7 + haze, y*1.4 - x*0.6 - 0.4*haze)\nfog = noise(x*1.9 - y*1.3 + 2*fog - haze*0.5, y*2.1 + x*1.1 + 2*fog)*0.7 + 0.3*noise(x*4.1 + y*2.3 + 3*fog, y*4.6 - x*1.9 + haze)\nfog = 0.3 + 1.6*fog*fog\nfog = fog*(0.8 + 0.9*kick)\nqx = x - (0 - aspect*0.8)\nqy = y - (-1.2)\nqr = length(qx, qy)\nqa = atan2(qy*co0 - qx*si0, qx*co0 + qy*si0)/(fan*open) + 0.5\nq = clamp(floor(qa*many), 0, many - 1)\nown = 0.55 + 0.9*noise(q*7.4 + 0*9, chop)\nq = abs(abs(qa*many - q - 0.5) - 0.25*split)/many*fan*open*qr\nbeam = (exp(-q*150) + 0.28*exp(-q*20/(0.4 + 0.6*qr)))*own\nbeam = beam*power*(0.15 + 0.85*fan0)*(0.55 + 0.75/(0.5 + qr))\nr = r + beam*fog*car + 0.35*beam*beam*fog\ng = g + beam*fog*cag + 0.35*beam*beam*fog\nb = b + beam*fog*cab + 0.35*beam*beam*fog\nqx = x - (aspect*0.8)\nqy = y - (-1.2)\nqr = length(qx, qy)\nqa = atan2(qy*co1 - qx*si1, qx*co1 + qy*si1)/(fan*open) + 0.5\nq = clamp(floor(qa*many), 0, many - 1)\nown = 0.55 + 0.9*noise(q*7.4 + 1*9, chop)\nq = abs(abs(qa*many - q - 0.5) - 0.25*split)/many*fan*open*qr\nbeam = (exp(-q*150) + 0.28*exp(-q*20/(0.4 + 0.6*qr)))*own\nbeam = beam*power*(0.15 + 0.85*fan1)*(0.55 + 0.75/(0.5 + qr))\nr = r + beam*fog*cbr + 0.35*beam*beam*fog\ng = g + beam*fog*cbg + 0.35*beam*beam*fog\nb = b + beam*fog*cbb + 0.35*beam*beam*fog\nqx = x - (0)\nqy = y - (1.25)\nqr = length(qx, qy)\nqa = atan2(qy*co2 - qx*si2, qx*co2 + qy*si2)/(fan*open) + 0.5\nq = clamp(floor(qa*many), 0, many - 1)\nown = 0.55 + 0.9*noise(q*7.4 + 2*9, chop)\nq = abs(abs(qa*many - q - 0.5) - 0.25*split)/many*fan*open*qr\nbeam = (exp(-q*150) + 0.28*exp(-q*20/(0.4 + 0.6*qr)))*own\nbeam = beam*power*(0.15 + 0.85*fan2)*(0.55 + 0.75/(0.5 + qr))\nr = r + beam*fog*ccr + 0.35*beam*beam*fog\ng = g + beam*fog*ccg + 0.35*beam*beam*fog\nb = b + beam*fog*ccb + 0.35*beam*beam*fog\nr = r + 0.16*fog*fog*cdr\ng = g + 0.16*fog*fog*cdg\nb = b + 0.16*fog*fog*cdb"
+}

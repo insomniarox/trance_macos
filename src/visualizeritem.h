@@ -26,7 +26,8 @@ class VisualizerItem : public QQuickFramebufferObject {
     Q_PROPERTY(int visitors READ visitors NOTIFY statsChanged)
     // Everything else the debug overlay shows about the drawing, by name:
     // engineMs, vertices, particles, building, changeProgress,
-    // changePattern, visitorNames, live, passes, bufferBytes, wide, glVersion.
+    // changePattern, layersPaired and layersArriving, visitorNames, live,
+    // passes, bufferBytes, wide, glVersion.
     Q_PROPERTY(QVariantMap details READ details NOTIFY statsChanged)
 
 public:

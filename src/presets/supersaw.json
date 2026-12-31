@@ -1,0 +1,44 @@
+{
+  "name": "Supersaw",
+  "author": "Trance",
+  "description": "Seven sawtooth lines, each in its own color and its own part of the sound. In tune they lie on top of one another and add up to white. As the music builds they drift apart, and the screen fills with crossing color; at the widest a hard beat snaps all seven back into one. The bass overdrives the teeth until their points go flat, and the picture ducks under every kick.",
+  "palette": [
+    "#ff0a3c",
+    "#ff6a00",
+    "#ffd000",
+    "#22ff5e",
+    "#00d5ff",
+    "#2b45ff",
+    "#d400ff"
+  ],
+  "init": "charge = 0.35\napart = 0.2\nsway = rand(6)",
+  "frame": "c0r = palette_r(0)\nc0g = palette_g(0)\nc0b = palette_b(0)\nc1r = palette_r(1/7)\nc1g = palette_g(1/7)\nc1b = palette_b(1/7)\nc2r = palette_r(2/7)\nc2g = palette_g(2/7)\nc2b = palette_b(2/7)\nc3r = palette_r(3/7)\nc3g = palette_g(3/7)\nc3b = palette_b(3/7)\nc4r = palette_r(4/7)\nc4g = palette_g(4/7)\nc4b = palette_b(4/7)\nc5r = palette_r(5/7)\nc5g = palette_g(5/7)\nc5b = palette_b(5/7)\nc6r = palette_r(6/7)\nc6g = palette_g(6/7)\nc6b = palette_b(6/7)\ngo = above(beat, 0.8)*above(charge, 0.999)\ncharge = go > 0.5 ? 0 : min(charge + dt*(0.02 + 0.09*min(vol_att, 2)), 1)\nflash = go > 0.5 ? 1 : flash*exp(-dt*3)\nkick = max(kick*exp(-dt*8), 0.8*beat*beat)\nwant = 0.04*charge + 0.27*charge*charge\napart = apart + (want - apart)*min(1, dt*(want < apart ? 14 : 3))\nbent = 0.08*apart\nslide = slide + dt*(0.05 + 0.12*min(mid_att, 2))*(1 + charge)\nclimb = climb - dt*(0.12 + 0.2*min(vol_att, 2))*(1 + charge) - 0.9*dt*flash\nsway = sway + dt*0.3\ndrive = 1.02 + 0.3*min(bass, 2)\ntall = 1.1 + 0.35*kick\nsoft = 0.018\nhalf0 = 0.07 + 0.05*min(sub_att, 2)\nhalf1 = 0.07 + 0.05*min(low_att, 2)\nhalf2 = 0.07 + 0.05*min(lowmid_att, 2)\nhalf3 = 0.07 + 0.05*min(highmid_att, 2)\nhalf4 = 0.07 + 0.05*min(presence_att, 2)\nhalf5 = 0.07 + 0.05*min(air_att, 2)\nhalf6 = 0.07 + 0.05*min(vol_att, 2)",
+  "feedback": {
+    "decay": 0.8,
+    "edge": "black"
+  },
+  "layers": [
+    {
+      "type": "particles",
+      "emit": "screen",
+      "count": 700,
+      "rate": "40*charge + 2000*flash*flash",
+      "speed": "0.1 + 0.9*flash",
+      "gravity": 0.5,
+      "drag": 1,
+      "life": 1.2,
+      "size": 3.5,
+      "streak": 0.02,
+      "color": "palette(i)",
+      "alpha": 0.9,
+      "blend": "add"
+    }
+  ],
+  "post": {
+    "bloom": "0.6 + 0.5*flash",
+    "bloomThreshold": 0.6,
+    "chroma": "0.8*flash",
+    "vignette": 0.3
+  },
+  "shade": "yy = y + 0.1*sin(x*1.3 + sway)\nxx = x*1.15 + 0.12*sin(y*1.7 - sway*0.7)\nrows = 2.1\nsr = 0\nsg = 0\nsb = 0\nf = fract(xx*(1 + -1.000*bent) + slide + -1.000*apart)\nf = f < 0.8 ? f/0.8 : (1 - f)*5\nf = clamp((f - 0.5)*drive, -0.5, 0.5)\nf = abs(fract(yy*rows - f*tall + climb + -1.000*apart*0.35) - 0.5)\nf = smoothstep(half0 + soft, half0 - soft, f) + 0.25*exp(-14*max(f - half0, 0))\nsr = sr + f*c0r\nsg = sg + f*c0g\nsb = sb + f*c0b\nf = fract(xx*(1 + -0.667*bent) + slide + -0.667*apart)\nf = f < 0.8 ? f/0.8 : (1 - f)*5\nf = clamp((f - 0.5)*drive, -0.5, 0.5)\nf = abs(fract(yy*rows - f*tall + climb + -0.667*apart*0.35) - 0.5)\nf = smoothstep(half1 + soft, half1 - soft, f) + 0.25*exp(-14*max(f - half1, 0))\nsr = sr + f*c1r\nsg = sg + f*c1g\nsb = sb + f*c1b\nf = fract(xx*(1 + -0.333*bent) + slide + -0.333*apart)\nf = f < 0.8 ? f/0.8 : (1 - f)*5\nf = clamp((f - 0.5)*drive, -0.5, 0.5)\nf = abs(fract(yy*rows - f*tall + climb + -0.333*apart*0.35) - 0.5)\nf = smoothstep(half2 + soft, half2 - soft, f) + 0.25*exp(-14*max(f - half2, 0))\nsr = sr + f*c2r\nsg = sg + f*c2g\nsb = sb + f*c2b\nf = fract(xx*(1 + 0.000*bent) + slide + 0.000*apart)\nf = f < 0.8 ? f/0.8 : (1 - f)*5\nf = clamp((f - 0.5)*drive, -0.5, 0.5)\nf = abs(fract(yy*rows - f*tall + climb + 0.000*apart*0.35) - 0.5)\nf = smoothstep(half3 + soft, half3 - soft, f) + 0.25*exp(-14*max(f - half3, 0))\nsr = sr + f*c3r\nsg = sg + f*c3g\nsb = sb + f*c3b\nf = fract(xx*(1 + 0.333*bent) + slide + 0.333*apart)\nf = f < 0.8 ? f/0.8 : (1 - f)*5\nf = clamp((f - 0.5)*drive, -0.5, 0.5)\nf = abs(fract(yy*rows - f*tall + climb + 0.333*apart*0.35) - 0.5)\nf = smoothstep(half4 + soft, half4 - soft, f) + 0.25*exp(-14*max(f - half4, 0))\nsr = sr + f*c4r\nsg = sg + f*c4g\nsb = sb + f*c4b\nf = fract(xx*(1 + 0.667*bent) + slide + 0.667*apart)\nf = f < 0.8 ? f/0.8 : (1 - f)*5\nf = clamp((f - 0.5)*drive, -0.5, 0.5)\nf = abs(fract(yy*rows - f*tall + climb + 0.667*apart*0.35) - 0.5)\nf = smoothstep(half5 + soft, half5 - soft, f) + 0.25*exp(-14*max(f - half5, 0))\nsr = sr + f*c5r\nsg = sg + f*c5g\nsb = sb + f*c5b\nf = fract(xx*(1 + 1.000*bent) + slide + 1.000*apart)\nf = f < 0.8 ? f/0.8 : (1 - f)*5\nf = clamp((f - 0.5)*drive, -0.5, 0.5)\nf = abs(fract(yy*rows - f*tall + climb + 1.000*apart*0.35) - 0.5)\nf = smoothstep(half6 + soft, half6 - soft, f) + 0.25*exp(-14*max(f - half6, 0))\nsr = sr + f*c6r\nsg = sg + f*c6g\nsb = sb + f*c6b\nloud = (0.5 + 0.25*charge + 0.4*flash)*(1 - 0.35*kick)\nr = r + sr*loud*0.56\ng = g + sg*loud*0.68\nb = b + sb*loud*0.64"
+}
