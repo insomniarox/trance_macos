@@ -12,7 +12,13 @@ APP=$ROOT/dist/Trance.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BUILD/trance" "$APP/Contents/MacOS/"
-cp "$ROOT/pkgbuild/trance.icns" "$ROOT/LICENSE" "$APP/Contents/Resources/"
+# The icon twice: Assets.car is pkgbuild/trance.icon for macOS 26 and newer,
+# which also says how it looks among dark icons, and trance.icns is for 15.
+# After a change to trance.icon, with Xcode, and only Assets.car taken from out:
+#   mkdir out; xcrun actool pkgbuild/trance.icon --compile out --app-icon trance \
+#       --platform macosx --target-device mac --minimum-deployment-target 15.0 \
+#       --output-partial-info-plist out/partial.plist
+cp "$ROOT"/pkgbuild/{Assets.car,trance.icns} "$ROOT/LICENSE" "$APP/Contents/Resources/"
 sed "s/VERSION/$VERSION/" "$ROOT/pkgbuild/Info.plist" > "$APP/Contents/Info.plist"
 
 # Qt's libraries, and the QML the window is made of.
