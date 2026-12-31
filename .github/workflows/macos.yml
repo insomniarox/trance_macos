@@ -81,8 +81,16 @@ jobs:
           grep -q '^engineDrawsEveryPreset:' list.txt
           cat > one.sh <<'S'
           start=$(date +%s)
-          perl -e 'alarm shift; exec @ARGV' 200 ./trance_tests "$1" > "../../logs/${1/:/-}.log" 2>&1
-          echo "$? $(( $(date +%s) - start ))s $1"
+          log=../../logs/${1/:/-}
+          try() { perl -e 'alarm shift; exec @ARGV' 200 ./trance_tests "$1" > "$log.log" 2>&1; }
+          try "$1"; code=$?
+          # These runners' virtual card hangs now and then, whoever draws. That
+          # alone earns a second try, no other fault.
+          if [ $code != 0 ] && grep -aq 'GPU Hang' "$log.log"; then
+            mv "$log.log" "$log-hung.log"
+            try "$1"; code=$?
+          fi
+          echo "$code $(( $(date +%s) - start ))s $1"
           S
           printf '%s\n' $KEYBOARD > keyboard.txt
           { grep -xF -f keyboard.txt list.txt | xargs -n 1 bash one.sh
@@ -91,8 +99,7 @@ jobs:
           echo "$(grep -c '^0 ' _summary.txt) of $(wc -l < ../build/tests/list.txt) passed"
           failed=$(awk '$1 != 0 {print $3}' _summary.txt)
           for test in $failed; do echo "== $test"; tail -25 "${test/:/-}.log"; done
-          # These runners' card hangs now and then, whoever draws. A test may
-          # pass all the same, so it is said here.
+          # Said even where the test passed all the same, or at its second try.
           hung=$(grep -al 'GPU Hang' ./*.log || true)
           [ -z "$hung" ] || echo "::warning title=The card hung::" $hung
           skipped=$(sed -n 's/^SKIP   : TranceTests::\([A-Za-z0-9_]*\)(.*/\1/p' ./*.log | sort -u |
