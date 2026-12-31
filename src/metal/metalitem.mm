@@ -1,6 +1,8 @@
 #include "metalitem.h"
 
+#import <AppKit/AppKit.h>
 #import <Metal/Metal.h>
+#include <QGuiApplication>
 #include <QQuickWindow>
 #include <QSGSimpleTextureNode>
 
@@ -71,6 +73,25 @@ private:
     bool m_due = false;
     QObject m_here; // Goes first, and with it the connection.
 };
+
+// Behind a window with a title bar macOS paints its own gray, however clear
+// the window's color, and glass showed that instead of the desktop.
+static void matchBackground(QQuickWindow *window) {
+    if (QGuiApplication::platformName() != "cocoa" || !window->handle())
+        return;
+    NSView *view = (__bridge NSView *)reinterpret_cast<void *>(window->winId());
+    view.window.backgroundColor = window->color().alpha() ? NSColor.windowBackgroundColor : NSColor.clearColor;
+}
+
+void MetalItem::itemChange(ItemChange change, const ItemChangeData &data) {
+    QQuickItem::itemChange(change, data);
+    if (change != ItemSceneChange || !data.window)
+        return;
+    // Later, as macOS has no window yet while this one is being made.
+    const auto match = [window = data.window] { matchBackground(window); };
+    connect(data.window, &QQuickWindow::colorChanged, data.window, match, Qt::QueuedConnection);
+    QMetaObject::invokeMethod(data.window, match, Qt::QueuedConnection);
+}
 
 QSGNode *MetalItem::updatePaintNode(QSGNode *old, UpdatePaintNodeData *) {
     auto *node = static_cast<MetalNode *>(old);
