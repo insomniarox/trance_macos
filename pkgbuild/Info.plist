@@ -16,6 +16,8 @@
     <string>trance</string>
     <key>CFBundleIconFile</key>
     <string>trance</string>
+    <key>CFBundleIconName</key>
+    <string>trance</string>
     <key>CFBundleShortVersionString</key>
     <string>VERSION</string>
     <key>CFBundleVersion</key>
