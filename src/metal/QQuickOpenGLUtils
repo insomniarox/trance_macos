@@ -1,0 +1,6 @@
+#pragma once
+// Qt Quick draws with Metal here, so there is no OpenGL state of its to put
+// back after the engine.
+namespace QQuickOpenGLUtils {
+inline void resetOpenGLState() {}
+}
