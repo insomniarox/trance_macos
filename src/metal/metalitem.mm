@@ -80,7 +80,14 @@ static void matchBackground(QQuickWindow *window) {
     if (QGuiApplication::platformName() != "cocoa" || !window->handle())
         return;
     NSView *view = (__bridge NSView *)reinterpret_cast<void *>(window->winId());
-    view.window.backgroundColor = window->color().alpha() ? NSColor.windowBackgroundColor : NSColor.clearColor;
+    const bool clear = window->color().alpha() == 0;
+    view.window.backgroundColor = clear ? NSColor.clearColor : NSColor.windowBackgroundColor;
+    // The bar was painted by that too, and stays as it is without glass.
+    NSView *bar = [view.window standardWindowButton:NSWindowCloseButton].superview;
+    bar.wantsLayer = YES;
+    [view.window.effectiveAppearance performAsCurrentDrawingAppearance:^{
+        bar.layer.backgroundColor = clear ? NSColor.windowBackgroundColor.CGColor : nil;
+    }];
 }
 
 void MetalItem::itemChange(ItemChange change, const ItemChangeData &data) {
