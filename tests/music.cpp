@@ -855,14 +855,16 @@ void TranceTests::aRefusalIsSaid()
         QSKIP("Needs permission to listen refused by macOS: set TRANCE_TEST_REFUSED");
     Analyzer analyzer;
     AudioCapture capture(&analyzer);
-    for (const QString &source : {QString("system"), QString("microphone")}) {
-        capture.start(source);
-        QTRY_VERIFY2_WITH_TIMEOUT(capture.error().startsWith("macOS is keeping Trance from the "),
-                                  qPrintable(source + ": " + capture.error()), 8000);
-    }
+    // Each says which permission it is, so that what the one before said
+    // doesn't pass for it.
+    capture.start("system");
+    QTRY_VERIFY2_WITH_TIMEOUT(capture.error().contains("System Audio Recording"), qPrintable(capture.error()), 8000);
+    capture.start("microphone");
+    QTRY_VERIFY2_WITH_TIMEOUT(capture.error().contains("Microphone"), qPrintable(capture.error()), 8000);
     capture.start("demo");
     QTRY_VERIFY_WITH_TIMEOUT(!analyzer.analyze(0.016).silent, 8000);
-    QVERIFY2(capture.error().isEmpty(), qPrintable(capture.error()));
+    // Said on the window's thread, a moment after the sound is there.
+    QTRY_VERIFY2_WITH_TIMEOUT(capture.error().isEmpty(), qPrintable(capture.error()), 8000);
 }
 
 // Titles on Windows come from its media controls. The test is the media
