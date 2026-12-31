@@ -5,8 +5,12 @@
 > **Trance for macOS, in the making.** This is an app of its own, made from
 > [Trance](https://github.com/insomniarox/trance) for Linux and Windows. It
 > takes that app's updates and sends nothing back. It needs macOS 15 or newer
-> on Apple silicon, and it can't listen to music yet. What follows is Trance's
-> own README.
+> on Apple silicon, and it can't listen to music yet. Every run of the
+> [macOS check](https://github.com/insomniarox/trance_macos/actions/workflows/macos.yml)
+> keeps a zip with `Trance.app`. macOS stops its first start, as it isn't
+> signed with Apple: allow it in System Settings → Privacy & Security → *Open
+> Anyway*. Why things are as they are is in [docs/adr](docs/adr). What follows
+> is Trance's own README.
 
 A music visualizer for Linux and Windows 11. It listens to whatever your
 speakers play and draws it: feedback tunnels, flow fields, wireframe

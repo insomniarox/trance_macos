@@ -1,0 +1,51 @@
+#!/bin/bash
+# Puts Trance and everything it needs to run into dist/Trance.app, for a Mac
+# without Qt, and zips it as dist/trance-<version>-macos-arm64.zip:
+#   bin/package-mac [folder it was built in, or build]
+set -euo pipefail
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+BUILD=$(cd "${1:-$ROOT/build}" && pwd)
+QT=$(sed -n 's/^Qt6_DIR:[A-Z]*=//p' "$BUILD/CMakeCache.txt")/../../../bin
+VERSION=$("$BUILD/trance" version | grep -oE '[0-9]+(\.[0-9]+)+' | head -1)
+APP=$ROOT/dist/Trance.app
+
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp "$BUILD/trance" "$APP/Contents/MacOS/"
+cp "$ROOT/pkgbuild/trance.icns" "$ROOT/LICENSE" "$APP/Contents/Resources/"
+sed "s/VERSION/$VERSION/" "$ROOT/pkgbuild/Info.plist" > "$APP/Contents/Info.plist"
+
+# Qt's libraries, and the QML the window is made of.
+"$QT/macdeployqt" "$APP" -qmldir="$ROOT/src" -verbose=1
+
+# That brings every style and driver Qt has, near half the app's size. Out go
+# the QML modules Trance doesn't import and the plugins it has no use for,
+# then every library that neither Trance nor what is left asks for.
+cd "$APP/Contents"
+(cd Resources/qml/QtQuick && rm -rf Dialogs LocalStorage NativeStyle Particles VectorImage tooling Shapes/DesignHelpers \
+    Controls/{FluentWinUI3,Fusion,Imagine,Universal,iOS,macOS,Native,designer})
+rm -rf Resources/qml/QtQml/{DesignSupport,XmlListModel} PlugIns/{iconengines,imageformats,networkinformation,sqldrivers,styles,tls}
+for plugin in PlugIns/quick/*; do
+    [ -n "$(find Resources/qml -name "$(basename "$plugin")")" ] || rm "$plugin"
+done
+asked() { otool -L "$@" | grep -oE 'Qt[A-Za-z0-9]+\.framework' | sort -u; }
+kept=$(asked MacOS/trance PlugIns/*/*)
+while
+    more=$({ echo "$kept"; asked $(sed -E 's|(.*)\.framework|Frameworks/&/\1|' <<< "$kept"); } | sort -u)
+    [ "$more" != "$kept" ]
+do kept=$more; done
+ls Frameworks | grep -vxF "$kept" | sed 's|^|Frameworks/|' | xargs rm -rf
+
+# Whatever is still looked for outside the app is there on this Mac only.
+outside=$(find "$APP" -type f -perm +111 -exec otool -L {} + | awk '/^\t/ {print $1}' |
+    grep -vE '^(/System/|/usr/lib/|@executable_path/|@rpath/|@loader_path/)' | sort -u || true)
+[ -z "$outside" ] || { echo "Still needed from outside the app: $outside" >&2; exit 1; }
+
+# Signed by nobody in particular (-), which Apple silicon asks for at least.
+codesign --force --deep --sign - "$APP"
+codesign --verify --deep --strict "$APP"
+
+ZIP=$ROOT/dist/trance-$VERSION-macos-arm64.zip
+rm -f "$ZIP"
+ditto -c -k --keepParent "$APP" "$ZIP"
+echo "Packaged $APP and $ZIP"
