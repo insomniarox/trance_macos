@@ -636,7 +636,9 @@ void TranceTests::listMenuKeepsThePreset()
         QVERIFY2(item, qPrintable(text));
         QTest::mouseClick(test.window, button, {}, item->mapToScene(item->boundingRect().center()).toPoint());
     };
-    const QString name = catalog.library().presets()[2].name;
+    // The row after Aurora's, which is in sight where Aurora is: the list
+    // opens at the top and then scrolls there.
+    const QString name = catalog.library().presets()[catalog.library().indexOf("Aurora") + 1].name;
     QTRY_VERIFY(saying(root, name));
     // Said for a pick of the one showing too, which may be the row there.
     QSignalSpy picked(&test.app->editor(), &Editor::nameChanged);
