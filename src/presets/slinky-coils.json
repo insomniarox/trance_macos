@@ -1,0 +1,51 @@
+{
+  "name": "Slinky Coils",
+  "author": "Trance",
+  "description": "Forty overlapping thin monochrome wire rings stretch evenly from the left edge to the right edge in silence. As the music plays, each coil's own place in the spectrum directly bunches it toward its neighbors and swells its diameter from bass on the left to treble on the right, while beats send a crisp compression pulse down the spring.",
+  "palette": "mono",
+  "init": "sl_prev = 0\nsl_trig = 0\nsl_b = 0\nsl_w1 = 2.5\nsl_w2 = 2.5\nsl_ph = 0\nsl_hit = 0\nsl_pal = 0.08\nsub_s = 0.5\nlm_s = 0.5\nhm_s = 0.5\nair_s = 0.5",
+  "frame": "idle = idle + (below(vol_att, 0.05) - idle)*min(1, dt*(vol_att < 0.05 ? 1.2 : 8))\nsub_s = min(sub_att, 2) + idle*(0.45 + 0.45*sin(time*0.9))\nlm_s = min(lowmid_att, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 2.1))\nhm_s = min(highmid_att, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 3.15))\nair_s = min(air_att, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 5.25))\nsl_trig = above(beat, 0.82)*below(sl_prev, 0.82)\nsl_prev = beat\nsl_b = mod(beats, 2)\nsl_w1 = (sl_trig > 0.5 && sl_b < 0.5) ? -1.2 : min(sl_w1 + dt*3.6, 2.5)\nsl_w2 = (sl_trig > 0.5 && sl_b >= 0.5) ? -1.2 : min(sl_w2 + dt*3.6, 2.5)\nsl_hit = max(sl_hit*exp(-dt*7.0), sl_trig)\nsl_ph = sl_ph + dt*(1.1 + 0.35*lm_s)\nsl_pal = fract(sl_pal + dt*(0.005 + 0.008*air_s))",
+  "feedback": {
+    "decay": 0.76,
+    "blur": 0.02,
+    "drain": 0.002
+  },
+  "layers": [
+    {
+      "type": "shape",
+      "sides": 48,
+      "instances": 40,
+      "blend": "max",
+      "alpha": 0,
+      "alpha2": 0,
+      "border": "palette(sl_pal + 0.34 + 0.52*t)",
+      "borderAlpha": "(0.92)*(0.77 + 0.23*min(dt*60, 1))",
+      "borderWidth": "2.4 + 1.4*min(presence, 2)",
+      "code": "hv = v + idle*(0.35 + 0.35*sin(time*0.9 - n*0.3))\nu = (n + 0.5)/40*2 - 1\nwv = max((sl_w1 - u)*exp(-sqr((u - sl_w1)*4.2)), (sl_w2 - u)*exp(-sqr((u - sl_w2)*4.2)))\nbunch = 0.28*hv*sin(u*9.4248 + sl_ph) + 0.42*wv\nx = u*aspect*0.96 + bunch\ny = 0.14*hv*sin(u*6.2832 - sl_ph*0.7) + 0.06*hm_s*sin(u*3.1416)\nradius = clamp(0.56 + 0.36*hv + 0.08*sub_s, 0.52, 0.98)\nangle = 0"
+    },
+    {
+      "type": "shape",
+      "sides": 48,
+      "instances": 40,
+      "blend": "max",
+      "alpha": 0,
+      "alpha2": 0,
+      "border": "palette(sl_pal + 0.76 - 0.36*t)",
+      "borderAlpha": "(0.44)*(0.77 + 0.23*min(dt*60, 1))",
+      "borderWidth": "1.2 + 0.8*min(air, 2)",
+      "code": "hv = v + idle*(0.35 + 0.35*sin(time*0.9 - n*0.3))\nu = (n + 0.5)/40*2 - 1\nwv = max((sl_w1 - u)*exp(-sqr((u - sl_w1)*4.2)), (sl_w2 - u)*exp(-sqr((u - sl_w2)*4.2)))\nbunch = 0.28*hv*sin(u*9.4248 + sl_ph) + 0.42*wv\nx = u*aspect*0.96 + bunch\ny = 0.14*hv*sin(u*6.2832 - sl_ph*0.7) + 0.06*hm_s*sin(u*3.1416)\nradius = clamp((0.56 + 0.36*hv + 0.08*sub_s)*0.86, 0.44, 0.86)\nangle = 0"
+    }
+  ],
+  "background": {
+    "style": "gradient",
+    "intensity": "0.08 + 0.05*sub_s",
+    "tint": "sl_pal",
+    "spread": 0.2
+  },
+  "post": {
+    "bloom": "0.36 + 0.20*sl_hit",
+    "bloomThreshold": 0.66,
+    "contrast": 1.16,
+    "vignette": 0.36
+  }
+}

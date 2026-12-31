@@ -123,14 +123,16 @@ public:
                     m_worker.reset();
             }
         }
-        const double dt = m_clock.isValid() ? m_clock.nsecsElapsed() / 1e9 : 1.0 / 60;
-        m_clock.start();
         // NVIDIA's driver on Windows may hold this thread until the monitor
         // has taken a frame, at the first call that needs an answer. Asking
         // here lets it wait now: before the music is read, so the picture
         // isn't drawn from older sound, and outside the engine's time below,
         // which would read a whole refresh for every preset.
         QOpenGLContext::currentContext()->functions()->glGetError();
+        // From one wait's end to the next, so that the step a frame moves by
+        // doesn't take in how long the work before the wait happened to run.
+        const double dt = m_clock.isValid() ? m_clock.nsecsElapsed() / 1e9 : 1.0 / 60;
+        m_clock.start();
         // The music as it stands, analysed here rather than in synchronize(),
         // so the window's thread isn't held for it. The Show, and with it
         // what it hears, outlives the window and so this thread. A copy, as
@@ -150,6 +152,13 @@ public:
             m_glVersion = QString::fromLatin1(reinterpret_cast<const char *>(gl->glGetString(GL_VERSION)));
         }
 
+        // Out of sight nothing is drawn, so a second or more since the last
+        // frame is time spent hidden: the figures start over after it.
+        if (dt >= 1) {
+            m_engineSeconds = m_elapsed = m_worst = 0;
+            m_frames = 0;
+            return;
+        }
         ++m_frames;
         m_elapsed += dt;
         m_worst = qMax(m_worst, dt);
@@ -163,12 +172,15 @@ public:
             m_stats.pictureHeight = m_engine.pictureHeight();
             m_stats.blending = m_engine.changing();
             m_stats.visitors = m_engine.visitorCount();
+            const auto [paired, arriving] = m_engine.pairedLayers();
             m_stats.details = QVariantMap{{"engineMs", 1000 * m_engineSeconds / m_frames},
                                           {"vertices", m_engine.vertexCount()},
                                           {"particles", m_engine.particleCount()},
                                           {"building", m_engine.building()},
                                           {"changeProgress", m_engine.changeProgress()},
                                           {"changePattern", m_engine.changePattern()},
+                                          {"layersPaired", paired},
+                                          {"layersArriving", arriving},
                                           {"visitorNames", m_engine.visitorNames()},
                                           {"live", m_engine.liveSettings()},
                                           {"passes", m_engine.passes()},

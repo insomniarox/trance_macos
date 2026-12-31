@@ -24,6 +24,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <memory>
 
 #include "audio.h"
@@ -52,6 +53,11 @@ struct Command {
         parser.addHelpOption();
         m_name = name;
     }
+    // An argument, or as many as `most` of them, by place.
+    void takes(const QString &name, const QString &about, const QString &syntax = {}, int most = 1) {
+        parser.addPositionalArgument(name, about, syntax);
+        m_takes = most;
+    }
     void json() { parser.addOption({"json", "Print the result as JSON."}); }
     void process(const QStringList &arguments) {
         // Drop the command word, so the parser sees "trance <name>" as the program.
@@ -65,12 +71,19 @@ struct Command {
             std::exit(0);
         }
         parser.process(rest);
+        // A name with spaces and no quotes would come down to its first word.
+        if (const QStringList extra = parser.positionalArguments().mid(m_takes); !extra.isEmpty()) {
+            fail("Too many words for trance " + m_name + ": '" + extra.join(' ') +
+                 "'. Put a name with spaces in quotes.");
+            std::exit(1);
+        }
     }
     QString argument(int index) const { return parser.positionalArguments().value(index); }
     QCommandLineParser parser;
 
 private:
     QString m_name;
+    int m_takes = 0;
 };
 
 // An OpenGL context with no window, for rendering to an image.
@@ -137,7 +150,7 @@ int list(const QStringList &arguments) {
 
 int show(const QStringList &arguments) {
     Command command("show", "Print a preset's JSON, to read or to start a new one from.");
-    command.parser.addPositionalArgument("preset", "A preset's name, or a file.");
+    command.takes("preset", "A preset's name, or a file.");
     command.process(arguments);
     QString error;
     const QJsonObject preset = Library().find(command.argument(0), &error);
@@ -149,7 +162,7 @@ int show(const QStringList &arguments) {
 
 int check(const QStringList &arguments) {
     Command command("check", "Report every problem in one or more presets. Exits 1 when any has an error.");
-    command.parser.addPositionalArgument("presets", "Preset names or files.", "<preset>...");
+    command.takes("presets", "Preset names or files.", "<preset>...", std::numeric_limits<int>::max());
     command.json();
     command.process(arguments);
     if (command.parser.positionalArguments().isEmpty())
@@ -159,6 +172,8 @@ int check(const QStringList &arguments) {
     // one, the check still covers everything written in the preset.
     Headless gl;
     const bool haveGl = gl.create();
+    if (!haveGl)
+        fail("No OpenGL here, so the shaders are not checked, only what is written in the preset.");
     bool failed = false;
     QJsonArray results;
     for (const auto &argument : command.parser.positionalArguments()) {
@@ -220,23 +235,48 @@ qint64 median(std::vector<qint64> values) {
     return values[values.size() / 2];
 }
 
-// --sheet and --blend, or false and what is wrong with them: out of range,
-// or not a number, is said rather than changed.
-bool readSheetAndBlend(const QCommandLineParser &parser, int *sheet, double *blend, QString *error) {
-    bool isCount = false, isTime = false;
-    *sheet = parser.value("sheet").toInt(&isCount);
-    *blend = parser.value("blend").toDouble(&isTime);
-    if (!isCount || *sheet < 1 || *sheet > 64)
-        *error = "--sheet wants a count from 1 to 64.";
-    else if (!isTime || !(*blend >= 0 && *blend <= 3600))
-        *error = "--blend wants seconds, 0 or more.";
-    return error->isEmpty();
+// What render is to make, in numbers.
+struct Shot {
+    int width = 0, height = 0, fps = 0, sheet = 1;
+    double seconds = 0, start = 0, blend = 0;
+};
+
+// Reads them from the options, and gives what is wrong with them, if
+// anything: out of range, or not a number, is said rather than changed.
+QString readShot(const QCommandLineParser &parser, Shot *shot) {
+    // nan is false in every comparison, so it is no number either.
+    const auto number = [&](const char *option, double low, double high, double *to) {
+        bool isNumber = false;
+        *to = parser.value(option).toDouble(&isNumber);
+        return isNumber && *to >= low && *to <= high;
+    };
+    const auto count = [&](const char *option, int high, int *to) {
+        *to = parser.value(option).toInt();
+        return *to >= 1 && *to <= high;
+    };
+    static const QRegularExpression picture("^(\\d+)x(\\d+)$", QRegularExpression::CaseInsensitiveOption);
+    const auto size = picture.match(parser.value("size"));
+    shot->width = size.captured(1).toInt();
+    shot->height = size.captured(2).toInt();
+    if (std::min(shot->width, shot->height) < 16 || std::max(shot->width, shot->height) > 8192)
+        return "--size wants WIDTHxHEIGHT, such as 1920x1080, each from 16 to 8192.";
+    if (!number("seconds", 0, 3600, &shot->seconds) || shot->seconds == 0)
+        return "--seconds wants a number over 0, up to 3600.";
+    if (!count("fps", 480, &shot->fps))
+        return "--fps wants a whole number from 1 to 480.";
+    if (!count("sheet", 64, &shot->sheet))
+        return "--sheet wants a count from 1 to 64.";
+    if (!number("blend", 0, 3600, &shot->blend))
+        return "--blend wants seconds, from 0 to 3600.";
+    if (!number("start", 0, 3600, &shot->start) || shot->start >= shot->seconds)
+        return "--start wants a time in seconds before --seconds is up.";
+    return {};
 }
 
 int render(const QStringList &arguments) {
     Command command("render", "Render a preset to a PNG, or every frame to PNGs, without opening a window, "
                               "reacting to a built-in test loop or to an audio file.");
-    command.parser.addPositionalArgument("preset", "A preset's name, or a file.");
+    command.takes("preset", "A preset's name, or a file.");
     command.parser.addOptions({
         {{"o", "output"}, "Where to write the PNG (default: <preset>.png).", "file"},
         {"size", "Picture size (default 1280x720).", "WxH", "1280x720"},
@@ -267,28 +307,15 @@ int render(const QStringList &arguments) {
     if (!compiled.ok())
         return fail(command.argument(0) + ": " + compiled.firstError());
 
-    const QStringList size = command.parser.value("size").toLower().split('x');
-    const int width = size.value(0).toInt(), height = size.value(1).toInt();
-    const double seconds = command.parser.value("seconds").toDouble();
-    const int fps = command.parser.value("fps").toInt();
-    int sheet = 1;
-    double blend = 0;
-    QString wrong;
-    if (!readSheetAndBlend(command.parser, &sheet, &blend, &wrong))
+    Shot shot;
+    if (const QString wrong = readShot(command.parser, &shot); !wrong.isEmpty())
         return fail(wrong);
-    if (width < 16 || height < 16 || width > 8192 || height > 8192)
-        return fail("--size wants WIDTHxHEIGHT, such as 1920x1080.");
-    // Written so that nan, which every comparison is false for, fails too.
-    if (!(seconds > 0 && seconds <= 3600) || fps < 1 || fps > 480)
-        return fail("--seconds and --fps want positive numbers.");
+    const auto [width, height, fps, sheet, seconds, start, blend] = shot;
     const QString frames = command.parser.value("frames");
-    const double start = command.parser.value("start").toDouble();
     if (!frames.isEmpty() && (sheet > 1 || command.parser.isSet("output")))
         return fail("--frames writes every frame, so it takes neither --sheet nor --output.");
     if (command.parser.isSet("start") && frames.isEmpty())
         return fail("--start is for --frames.");
-    if (!(start >= 0 && start < seconds))
-        return fail("--start wants a time before --seconds is up.");
     if (!frames.isEmpty() && !QDir().mkpath(frames))
         return fail("Could not make " + frames);
     QString palette = command.parser.value("palette");
@@ -462,7 +489,7 @@ int render(const QStringList &arguments) {
 
 int create(const QStringList &arguments) {
     Command command("new", "Start a preset of your own, blank or copied from another, and print its file.");
-    command.parser.addPositionalArgument("name", "What to call it.");
+    command.takes("name", "What to call it.");
     command.parser.addOption({"from", "Copy this preset instead of starting blank.", "preset"});
     command.json();
     command.process(arguments);
@@ -561,7 +588,7 @@ int steer(const QStringList &arguments) {
     const Steering &steering = *steeringFor(word);
     Command command(word, steering.about);
     if (steering.argument)
-        command.parser.addPositionalArgument(steering.argument, steering.argumentAbout);
+        command.takes(steering.argument, steering.argumentAbout);
     if (word == "current")
         command.json();
     command.process(arguments);
@@ -770,7 +797,7 @@ int infoCommand(const QStringList &arguments) {
 // As the hey and basecamp tools do: one shared copy, linked into Claude Code, found directly by Codex.
 int skill(const QStringList &arguments) {
     Command command("skill", "Print the agent skill, or install it for your coding agents with: skill install.");
-    command.parser.addPositionalArgument("install", "Copy to ~/.agents/skills/trance and link into ~/.claude/skills",
+    command.takes("install", "Copy to ~/.agents/skills/trance and link into ~/.claude/skills",
                                          "[install]");
     command.process(arguments);
     QFile bundled(":/skill.md");
@@ -887,7 +914,7 @@ QString cliSummary() {
            "  source <what>                 Listen to system, microphone, demo, or one app (source Spotify)\n"
            "  quit                          Close it, unless it has unsaved changes\n"
            "  version                       Print this trance's version and the running window's\n\n"
-           "Commands that need no display (trance help <command> for options):\n"
+           "Commands that need no window (trance help <command> for options):\n"
            "  list                          List presets\n"
            "  sources                       List what there is to listen to\n"
            "  show <preset>                 Print a preset's JSON\n"
@@ -901,7 +928,7 @@ QString cliSummary() {
 
 bool isCliCommand(const QString &word) {
     return steeringFor(word) || QStringList{"list", "show", "new", "check", "render", "version", "sources", "info",
-                                            "skill", "help", "--help", "-h"}
+                                            "skill", "help", "--help", "-h", "--version"}
                                     .contains(word);
 }
 
@@ -922,7 +949,7 @@ int runCli(const QStringList &arguments) {
            : command == "skill"  ? skill(arguments)
            : command == "sources" ? sources(arguments)
            : command == "info"   ? infoCommand(arguments)
-           : command == "version" ? version(arguments)
+           : command == "version" || command == "--version" ? version(arguments)
            : steeringFor(command) ? steer(arguments)
                                   : help(arguments);
 }
@@ -962,6 +989,7 @@ bool decodeAudio(const QString &path, qint64 frames, std::vector<float> *samples
         raw = process.read(bytes);
     }
     samples->resize(size_t(raw.size()) / sizeof(float));
-    memcpy(samples->data(), raw.constData(), samples->size() * sizeof(float));
+    if (!samples->empty())
+        memcpy(samples->data(), raw.constData(), samples->size() * sizeof(float));
     return true;
 }

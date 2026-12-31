@@ -1,0 +1,80 @@
+{
+  "name": "Black-ICE Firewall",
+  "author": "Trance",
+  "description": "A dense city of leaning crystal blocks, red at one end and pale at the other, with a bright beam sweeping through it. Every street hears its own range, from the rumble at the red end to the cymbals at the pale one, and jumps with it. The skyline rises as the music builds, until a hard beat sends a shock through it that knocks the blocks down street by street, and they spring back up behind it.",
+  "palette": "crimson",
+  "init": "charge = 0.4\nrise = 0.6\nold = 0.6\nfront = 9\nlight_ph = 0.5",
+  "frame": "charge = min(charge + dt*(0.02 + 0.09*min(vol_att, 2)), 1)\ngo = above(beat, 0.8)*above(charge, 0.999)\ncharge = go > 0.5 ? 0 : charge\nslam = go > 0.5 ? 1 : slam*exp(-dt*2.2)\nold = go > 0.5 ? rise : old\nrise = rise + (0.35 + 0.65*charge - rise)*min(1, dt*3)\nrise = go > 0.5 ? 0.35 : rise\nfront = go > 0.5 ? -1.8 : min(front + dt*3.6, 9)\ne0 = e0 + (min(sub, 2) - e0)*min(1, dt*(min(sub, 2) > e0 ? 35 : 8))\ne1 = e1 + (min(low, 2) - e1)*min(1, dt*(min(low, 2) > e1 ? 35 : 8))\ne2 = e2 + (min(lowmid, 2) - e2)*min(1, dt*(min(lowmid, 2) > e2 ? 35 : 8))\ne3 = e3 + (min(highmid, 2) - e3)*min(1, dt*(min(highmid, 2) > e3 ? 35 : 8))\ne4 = e4 + (min(presence, 2) - e4)*min(1, dt*(min(presence, 2) > e4 ? 35 : 8))\ne5 = e5 + (min(air, 2) - e5)*min(1, dt*(min(air, 2) > e5 ? 35 : 8))\ncity = city + dt*(0.1 + 0.12*min(highmid_att, 2))\nscan_ph = scan_ph + dt*(0.5 + 0.9*charge + 0.4*min(mid_att, 2))\nscan_z = sin(scan_ph)*1.45\nlight_ph = light_ph + dt*(0.2 + 0.2*min(lowmid_att, 2))\nlamp = 2.6*sin(light_ph)\npt = 0",
+  "feedback": {
+    "zoom": "1.002 + 0.02*slam",
+    "decay": 0.62,
+    "edge": "black"
+  },
+  "background": {
+    "style": "grid",
+    "intensity": "0.14 + 0.1*min(sub_att, 2)",
+    "tint": 0.4,
+    "spread": 0.2,
+    "scale": 1.3,
+    "speed": "0.3 + 0.5*charge"
+  },
+  "layers": [
+    {
+      "type": "wireframe",
+      "form": "sheet",
+      "bins": 40,
+      "rows": 40,
+      "speed": 0,
+      "yaw": "0.62 + 0.14*sin(time*0.22)",
+      "pitch": "0.66 + 0.05*sin(time*0.18)",
+      "roll": "0.05*slam*sin(time*18)",
+      "distance": 3.5,
+      "size": 1.0,
+      "x": 0,
+      "y": -0.05,
+      "style": "mesh",
+      "thickness": "1.1 + 0.6*min(presence_att, 1.5)",
+      "fog": 0.3,
+      "solid": true,
+      "fill": 1,
+      "lightX": "lamp",
+      "lightY": 4,
+      "lightZ": -7,
+      "blend": "over",
+      "alpha": 1,
+      "color": "palette(0.49 + 0.34*t + 0.05*i)",
+      "point": "col = mod(pt, 40)\nrow = int(pt/40)\npt = pt + 1\nbx = floor(col/4)\nbz = floor(row/4)\nsidex = col - bx*4 < 1.5 ? -1 : 1\nsidez = row - bz*4 < 1.5 ? -1 : 1\nup = below(abs(col - bx*4 - 1.5), 1)*below(abs(row - bz*4 - 1.5), 1)\ntall = noise(bx*1.9 + 0.3, bz*1.7 + city)\nheard = choose(floor(bx*0.6), e0, e1, e2, e3, e4, e5)\nsince = front - (bz - 4.5)*0.315\nhold = since > 0 ? rise : old\ndip = since > 0 ? exp(-since*1.3) : 0\ncrest = exp(-sqr(since*4))\nwide = 0.15 - up*(0.03 + 0.05*tall)\nx = (bx - 4.5)*0.315 + sidex*wide\nz = (bz - 4.5)*0.315 + sidez*wide\nslant = 0.05*sidex*sin(bx*5 + bz*3) + 0.05*sidez*sin(bx*2 + bz*7)\ny = -0.62 + up*(1 - 0.75*dip)*(0.05 + hold*(0.1 + 0.8*tall) + (0.12 + 0.5*tall)*heard*0.75 + slant)\nbeam = exp(-sqr((z - scan_z)*6))\nlit = (0.5 + 0.5*up)*(0.62 + 0.42*heard)\nr = r*lit + beam*0.7 + crest*up*0.9\ng = g*lit*0.9 + beam*0.45 + crest*up*0.75\nb = b*lit + 0.12*t + beam*0.55 + crest*up*0.8"
+    },
+    {
+      "type": "particles",
+      "emit": "wave",
+      "count": 180,
+      "rate": "20 + 160*min(air_att, 2) + 900*slam",
+      "speed": "0.15 + 0.9*slam",
+      "angle": 1.5708,
+      "spread": 0.45,
+      "gravity": -0.35,
+      "drag": 0.55,
+      "flow": 0.35,
+      "life": 1.6,
+      "size": "1.8 + 1.2*min(air_att, 2)",
+      "streak": 0.035,
+      "blend": "max",
+      "alpha": 0.85,
+      "color": "rgb(r, g, b)"
+    }
+  ],
+  "post": {
+    "echoAlpha": "0.4*slam",
+    "echoZoom": 1.08,
+    "echoFlip": "x",
+    "bloom": "0.5 + 0.2*beat",
+    "bloomThreshold": 0.6,
+    "chroma": "0.1 + 0.5*slam",
+    "contrast": 1.08,
+    "saturation": 1.1,
+    "brightness": 1.2,
+    "vignette": 0.4,
+    "scanlines": 0.08
+  }
+}

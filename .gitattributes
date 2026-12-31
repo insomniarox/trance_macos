@@ -1,0 +1,3 @@
+# Bash can't read a script whose lines end as Windows ends them, and Git
+# writes them so when it checks out there.
+tests/results text eol=lf

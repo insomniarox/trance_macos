@@ -258,7 +258,8 @@ SidePanel {
                             edges: qsTr("From the edges"), sweep: qsTr("Sweep"), clouds: qsTr("Clouds"),
                             wipe: qsTr("Wipe"), blinds: qsTr("Blinds"), tiles: qsTr("Tiles"),
                             spiral: qsTr("Spiral"), shards: qsTr("Shards"), ink: qsTr("Ink"),
-                            light: qsTr("Light"), melt: qsTr("Melt"), ripples: qsTr("Ripples")
+                            light: qsTr("Light"), melt: qsTr("Melt"), ripples: qsTr("Ripples"),
+                            gather: qsTr("Gather")
                         })
                         model: Editor.schema.transitions.map(name => labels[name] || name)
                         currentIndex: Math.max(0, Editor.schema.transitions.indexOf(Settings.transition))

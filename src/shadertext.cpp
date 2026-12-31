@@ -15,7 +15,7 @@ struct Transition {
 const Transition Transitions[] = {
     {"dissolve", false}, {"center", false}, {"edges", false},  {"sweep", false},  {"clouds", false}, {"wipe", false},
     {"blinds", false},   {"tiles", false},  {"spiral", false}, {"shards", false}, {"ink", true},     {"light", true},
-    {"melt", true},      {"ripples", false},
+    {"melt", true},      {"ripples", false}, {"gather", false},
 };
 
 // While one preset hands over to the next, both are drawn every frame and
@@ -96,6 +96,10 @@ float f_blendAt(vec2 uv) {
                 vec2(u_aspect, 1.0);
     g = length(p - drop) / (reach + length(drop));
     soft = 0.25;
+  } else if (f_is(T_GATHER)) {
+    // Gather: everywhere alike but early, so that the sparks the layers
+    // break up into (see morph.h) fly by the new preset's motion.
+    return smoothstep(0.0, 0.6, u_blend);
   } else {
     return u_blend;
   }
@@ -206,6 +210,7 @@ uniform sampler2D u_prev;
 uniform sampler2D u_water;
 uniform float u_wake;
 uniform sampler2D u_other;
+uniform sampler2D u_palette;
 uniform float V[%SIZE%];
 uniform float u_aspect;
 uniform float u_k;
@@ -460,7 +465,10 @@ void main() {
     c += max(f_background(screen), vec3(0.0)) * behind * (1.0 - clamp(max(c.r, max(c.g, c.b)) * 1.5, 0.0, 1.0));
   c *= 1.0 - clamp(%vignette%, 0.0, 2.0) * smoothstep(0.55, 1.75, length(screen / vec2(max(u_aspect, 1.0), 1.0)) * 1.4);
   c *= 1.0 - clamp(%scanlines%, 0.0, 1.0) * 0.5 * (0.5 + 0.5 * sin(gl_FragCoord.y * 2.0943951));
-  c += (f_hash(gl_FragCoord.xy + vec2(u_seed * 91.0, u_seed * 47.0)) - 0.5) * %grain%;
+  // Without grain, still as much noise as one of the screen's 256 levels:
+  // rounded to those alone, a dark gradient shows as steps. Not in glass,
+  // where it would speckle the desktop.
+  c += (f_hash(gl_FragCoord.xy + vec2(u_seed * 91.0, u_seed * 47.0)) - 0.5) * max(%grain%, (1.0 - u_glass) / 255.0);
   c = clamp(c, 0.0, 1.0);
   // During a change of preset, u_snapshot is this frame as the old one shows it.
   float w = f_blendKept() ? texture(u_tex, v_uv).a : f_blendAt(v_uv);
@@ -500,7 +508,8 @@ QString backgroundCode(const QString &style) {
     float h = f_hash(cell + float(layer) * 31.0);
     vec2 offset = vec2(f_hash(cell + 5.3), f_hash(cell + 9.1)) - 0.5;
     float d = length(f - offset * 0.7);
-    float twinkle = 0.6 + 0.4 * sin(u_bgTime * (1.0 + h * 3.0) + h * 40.0);
+    // Within one turn: past about 100,000 an Intel card's sin returns nonsense.
+    float twinkle = 0.6 + 0.4 * sin(mod(u_bgTime * (1.0 + h * 3.0), 6.28318530718) + h * 40.0);
     float star = step(0.82, h) * (1.0 - smoothstep(0.0, 0.09 / depth + 0.02, d)) * twinkle;
     sum += (f_pal(T + W * h) + 0.4) * star;
   }

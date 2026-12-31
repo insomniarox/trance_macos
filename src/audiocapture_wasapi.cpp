@@ -9,7 +9,7 @@
 // on the default output and heard as Trance's own process.
 //
 // A listening runs on a thread of its own, woken by Windows when there is
-// sound, and hands what it gets to the thread the analyzer lives on.
+// sound, and hands what it gets straight to the analyzer.
 #include "audiocapture.h"
 
 #include <QElapsedTimer>

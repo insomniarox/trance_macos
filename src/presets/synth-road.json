@@ -12,7 +12,7 @@
     "#01cdfe"
   ],
   "init": "sky = 0.02\npump = 0.4\nfront = 2\nblast = 9",
-  "frame": "glow = max(glow - dt*2.6, above(beat, 0.85))\ndrop = above(beat, 0.85)*above(pump, 1)*above(front, 1.1)\npump = min(pump + dt*(0.05 + 0.34*min(bass_att, 2)), 1.5)*(1 - drop)\nboom = max(boom - dt*0.9, drop)\nfront = if(drop, 0, min(front + dt*0.62, 2))\nblast = if(drop, 0, min(blast + dt*1.3, 9))\nspeed = clamp(speed + dt*((0.5*min(bass_att, 2) + 0.9*boom - cone)*220 - speed*13), -12, 12)\ncone = cone + dt*speed\ndrive = drive + (0.085 + 0.06*min(low_att, 2) + 0.05*boom - drive)*min(1, dt*2)\nhush = hush + dt*(1.5 + 2.5*min(mid_att, 2))\nsunR = 0.37 + 0.03*cone\nsunY = sky + 0.4\nflatR = 0.07\nflatG = 0.04\nflatB = 0.16",
+  "frame": "glow = max(glow - dt*2.6, above(beat, 0.85))\ndrop = above(beat, 0.85)*above(pump, 1)*above(front, 1.1)\npump = min(pump + dt*(0.05 + 0.34*min(bass_att, 2)), 1.5)*(1 - drop)\nboom = max(boom - dt*0.9, drop)\nfront = if(drop, 0, min(front + dt*0.62, 2))\nblast = if(drop, 0, min(blast + dt*1.3, 9))\nspeed = clamp(speed + dt*((0.5*min(bass_att, 2) + 0.9*boom - cone)*220 - speed*13), -12, 12)\ncone = cone + dt*speed\ndrive = drive + (0.085 + 0.06*min(low_att, 2) + 0.05*boom - drive)*min(1, dt*2)\nhush = mod(hush + dt*(1.5 + 2.5*min(mid_att, 2)), 10*pi)\nsunR = 0.37 + 0.03*cone\nsunY = sky + 0.4\nflatR = 0.07\nflatG = 0.04\nflatB = 0.16",
   "feedback": {
     "decay": 0.5,
     "edge": "black"

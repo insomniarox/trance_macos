@@ -75,17 +75,17 @@ public:
     bool discards(bool lastIsWanted) const;
     // Whether it is a small state machine: a name builds up over time (it
     // adds to itself by `dt`, a slot), something tests it against a limit,
-    // and what the test finds goes into the name's own next value.
+    // and what the test finds goes into the name's own next value. A glide
+    // that is faster up than down tests itself against its goal, no limit.
     bool keepsStages(int dt) const;
 
     // Runs every statement and returns the value of the last one.
     double run(std::vector<double> &values) const;
     // The same for many points at once, when these are the slots that differ
-    // from point to point. Null when a point needs what the one before it
-    // left, or a random number; then run() goes point by point.
+    // from point to point. Null when there are no statements.
     const Plan *together(const std::vector<int> &varying) const;
-    // Whether it assigns to anything the other reads.
-    bool feeds(const Program &other) const;
+    // Whether it assigns to anything the other reads, but for these slots.
+    bool feeds(const Program &other, const std::vector<int> &but) const;
 
     // The statements as GLSL. An assigned name becomes a local, declared on
     // first use and seeded from the frame's value when it has one.
@@ -114,6 +114,13 @@ private:
         QSet<int> read, tested;
     };
     void gather(int node, bool compared, Sources *sources) const;
+    // Whether it compares two values: h > e, above(h, e).
+    static bool isTest(const Node &node);
+    // Whether it takes the name's own value from another's, as a glide
+    // toward a goal does: (goal - name).
+    bool glides(int node, int slot) const;
+    // Whether it compares the name with something that never changes.
+    bool meetsLimit(int node, int slot) const;
     // False with *error, and *where the statement that went wrong begins.
     bool compile(QString *error, int *where);
     int held(int node) const;
@@ -129,13 +136,13 @@ private:
 // A program as the steps that work it out, for one point or for up to Most of
 // them. For many, each step is done for every point before the next, so
 // choosing what to do is paid for once, and what is the same for all the
-// points is worked out once. The results are those of one point after the
-// other, to the last bit.
+// points is worked out once. Only steps that need what they themselves left at
+// the point before are done point by point. The results are those of one point
+// after the other, to the last bit; only rand() draws its numbers in another order.
 class Plan {
 public:
     static constexpr int Most = 64;
     Plan(const Program &program, const std::vector<int> &varying);
-    bool usable() const { return m_usable; }
     const std::vector<int> &varying() const { return m_varying; }
     // For a plan where nothing varies.
     double run(std::vector<double> &values) const;
@@ -157,21 +164,22 @@ private:
         bool lane;
         int to, a, b, c;
     };
-    bool carries(const Program &program, QHash<int, int> *sums);
-    void compile(const Program &program, const QHash<int, int> &sums);
+    void compile(const Program &program);
+    void order();
     Ref node(const Program &program, int index);
     Ref choice(const Program &program, const Program::Node &chosen);
     Ref step(int op, Ref a, Ref b = Ref(), Ref c = Ref());
     Ref constant(double value);
-    Ref carry(int op, int slot, int from);
     int spread(Ref ref);
     static std::array<int, 3> takes(const Step &step);
+    bool inLoop(int step) const { return step >= m_loop && step < m_loopEnd; }
     std::vector<int> lastUses() const;
+    std::vector<int> places(int *used) const;
     void share();
     void single(const Step &step, const std::vector<double> &values, double *at) const;
 
-    bool m_usable = true;
     std::vector<Step> m_steps;
+    int m_loop = 0, m_loopEnd = 0; // those from the first to the second are done point by point
     std::vector<double> m_constants; // the values on their own, as they begin
     std::vector<int> m_varying;
     std::vector<int> m_inputs;  // each varying slot's lane, -1 if not read
@@ -184,8 +192,17 @@ private:
 };
 
 // Helper functions the emitted GLSL calls; goes in front of any shader that
-// embeds a program. Expects a `uniform float u_seed`.
+// embeds a program. Expects a `uniform float u_seed` and the palette as a texture,
+// `uniform sampler2D u_palette`.
 QString glslPrelude();
+
+// A preset's colors, 256 of them round a loop, at t: whole numbers are its
+// start. White when there are none.
+using Colors = const float (*)[3];
+void colorAt(Colors colors, double t, float out[3]);
+// Those that palette_r(), palette_g() and palette_b() read from now on, on this
+// thread. They must stay until others are set, or none.
+void usePalette(Colors colors);
 
 // Smooth value noise in 0..1, the CPU twin of the shader's f_noise.
 double noise(double x, double y);

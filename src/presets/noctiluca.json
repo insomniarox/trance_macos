@@ -1,0 +1,89 @@
+{
+  "name": "Noctiluca",
+  "author": "Trance",
+  "description": "A dark sphere that swells with the kick, full of stars that each leap out on a pitch of their own, with a living reef of light round it. The spectrum feeds the reef at the rim, and it grows outward by itself, splitting and joining like coral until it thins into threads. In a quiet passage it withers back to the sphere.",
+  "palette": "biolume",
+  "frame": "idle = idle + (below(vol_att, 0.05) - idle)*min(1, dt*(vol_att < 0.05 ? 1.2 : 8))\nsub_s = min(sub_att, 2) + idle*(0.45 + 0.45*sin(time*0.8 - 0))\nlow_s = min(low_att, 2) + idle*(0.45 + 0.45*sin(time*0.8 - 1))\nlmid_s = min(lowmid_att, 2) + idle*(0.45 + 0.45*sin(time*0.8 - 2))\nhmid_s = min(highmid_att, 2) + idle*(0.45 + 0.45*sin(time*0.8 - 3))\npres_s = min(presence_att, 2) + idle*(0.45 + 0.45*sin(time*0.8 - 4))\nair_s = min(air_att, 2) + idle*(0.45 + 0.45*sin(time*0.8 - 5))\nspin = spin + dt*(0.1 + 0.2*low_s)\ngrow = 0.12 + 0.02*min(hmid_s, 1.6)\nkick = max(min(low, 2)*0.5, kick - dt*2.5)\ncore_r = 0.235 + 0.06*max(kick, 0.35*low_s)\nrun = beat > 0.9 && run > 0.75 ? 0.25 : run + dt*(0.45 + 0.2*low_s)",
+  "feedback": {
+    "zoom": "1.002 + 0.0015*low_s",
+    "warp": 0.03,
+    "warpScale": 3,
+    "warpSpeed": 0.3,
+    "edge": "black",
+    "decay": 0.99,
+    "blur": 0.45,
+    "drain": 0.002,
+    "sharpen": 0.08
+  },
+  "pixel": "far = smoothstep(0.62, 0.95, rad)\nsharpen = grow*(1 - far)\ndecay = 0.99 - 0.02*far\nzoom = zoom + 0.006*far\nrot = 0.003*far*sin(rad*8 - spin + ang*5)",
+  "layers": [
+    {
+      "type": "wave",
+      "blend": "max",
+      "alpha": 1.0,
+      "source": "spectrum",
+      "shape": "custom",
+      "samples": 440,
+      "thickness": 2.2,
+      "color": "white",
+      "point": "k = floor(i/4)\ne = mod(i, 4)\nth = k*tau/110 + 4.0*(noise(k*3.7, time*0.7) - 0.5)*tau/110*2\nrr = e < 2 ? 0.23 : 0.355\nx = rr*cos(th)\ny = rr*sin(th)\na = e == 1 || e == 2 ? a : 0"
+    },
+    {
+      "type": "shape",
+      "blend": "over",
+      "sides": 64,
+      "radius": "core_r",
+      "color": "black",
+      "alpha": 1,
+      "color2": "black",
+      "alpha2": 1
+    },
+    {
+      "type": "mesh",
+      "blend": "max",
+      "alpha": 1,
+      "shape": "sphere",
+      "detail": 3,
+      "map": "height",
+      "radius": "core_r*0.56",
+      "height": 0,
+      "bins": 48,
+      "low": 40,
+      "high": 6000,
+      "tilt": 12,
+      "smooth": 0.2,
+      "fade": 0.25,
+      "yaw": "spin*1.5",
+      "pitch": 0.35,
+      "distance": 5,
+      "style": "dots",
+      "thickness": 3,
+      "fog": 0.55,
+      "color": "white",
+      "point": "q = floor(6*fract(i*389.3))\nown = 0.5*choose(q, sub, low, lowmid, highmid, presence, air) + 0.5*choose(q, sub_s, low_s, lmid_s, hmid_s, pres_s, air_s)\nfar = 0.3 + 0.25*fract(i*271.7) + 0.42*min(own*0.6, 1)\ns = core_r*min(far, 0.94)/length(length(x, y), z)\nx = x*s\ny = y*s\nz = z*s\na = a*min(1, 0.4 + 0.6*own)"
+    },
+    {
+      "type": "particles",
+      "blend": "add",
+      "alpha": 0.5,
+      "count": 200,
+      "rate": "24 + 80*beat",
+      "emit": "point",
+      "area": 0.5,
+      "speed": "0.12 + 0.08*air_s",
+      "drag": 0.15,
+      "spread": 6.28,
+      "field": 0.2,
+      "life": 5,
+      "size": 1.8,
+      "color": "white"
+    }
+  ],
+  "post": {
+    "bloom": "0.55 + 0.15*beat",
+    "bloomThreshold": 0.5,
+    "vignette": 0.45,
+    "grain": 0.015
+  },
+  "shade": "ball = smoothstep(core_r + 0.004, core_r - 0.004, rad)\ntube = 0.22*lum + 1.7*smoothstep(0.04, 0.4, lum)*smoothstep(1, 0.5, lum)\ntube = tube*(1 - 0.45*smoothstep(0.5, 0.95, rad))*(0.75 + 0.9*exp(-sqr((rad - run)*7))*(0.6 + 0.4*low_s))\ndeep = clamp((rad - 0.33)/0.5 + 0.5*(noise(x*2.2 + 5, y*2.2 + 5) - 0.5), 0, 1)\nhub = 1.6*exp(-(rad - core_r)*18)*pow(0.5 + 0.5*sin(ang*7 + 1.3*sin(ang*2) + spin*2), 4)*(0.35 + 0.4*low_s)*(1 - ball) + 0.5*exp(-sqr((rad - core_r - 0.002)*150))\nr = mix(tube*mix(0.14, 0.05, deep), lum*0.55, ball) + hub*0.12\ng = mix(tube*mix(1.05, 0.5, deep), lum*0.85, ball) + hub*0.6\nb = mix(tube*mix(0.72, 0.72, deep), lum, ball) + hub*0.8"
+}

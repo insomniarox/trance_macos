@@ -1,0 +1,81 @@
+{
+  "name": "Oscillating Chain",
+  "author": "Trance",
+  "description": "Six heavy sulfur chains hang edge to edge across the viewport, studded with glowing links and weighted hex-beads. Each of the six chains listens to its own frequency range so its catenary sag and weight directly follow that range's loudness, while beats whip the chains sharply upward. The beads shed sparks, most from the loudest chain.",
+  "palette": "sulfur",
+  "init": "oc_ph = 0\noc_hit = 0\noc_pal = 0.1\nsub_s = 0.5\nlow_s = 0.5\nlm_s = 0.5\nhm_s = 0.5\npr_s = 0.5\nair_s = 0.5",
+  "frame": "idle = idle + (below(vol_att, 0.05) - idle)*min(1, dt*(vol_att < 0.05 ? 1.2 : 8))\nsub_s = min(sub_att, 2) + idle*(0.45 + 0.45*sin(time*0.9))\nlow_s = min(low_att, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 1.05))\nlm_s = min(lowmid_att, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 2.1))\nhm_s = min(highmid_att, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 3.15))\npr_s = min(presence_att, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 4.2))\nair_s = min(air_att, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 5.25))\noc_hit = max(oc_hit*exp(-dt*7.0), above(beat, 0.84))\noc_ph = oc_ph + dt*(1.6 + 0.65*lm_s)\noc_pal = fract(oc_pal + dt*(0.007 + 0.01*air_s))",
+  "feedback": {
+    "decay": 0.72,
+    "blur": 0.04,
+    "drain": 0.002
+  },
+  "layers": [
+    {
+      "type": "shape",
+      "sides": 6,
+      "instances": 18,
+      "blend": "max",
+      "color": "palette(oc_pal + 0.80)",
+      "alpha": "(0.78)*(0.7 + 0.3*min(dt*60, 1))",
+      "color2": "black",
+      "alpha2": 0,
+      "border": "white",
+      "borderAlpha": "(0.88)*(0.7 + 0.3*min(dt*60, 1))",
+      "borderWidth": "1.2 + 1.6*min(presence, 2)",
+      "code": "cid = int(n/3)\nbid = mod(n, 3)\nlv = choose(cid, sub_s, low_s, lm_s, hm_s, pr_s, air_s)\ns = clamp((bid - 1)*0.48 + 0.22*sin(oc_ph*0.55 + cid*1.4 + bid), -0.92, 0.92)\ny0 = ((cid + 0.5)/6*2 - 1)*0.82 + 0.18\nsag = (0.04 + 0.24*lv - 0.08*oc_hit)*(1 - s*s)\nrip = 0.025*sin(s*6.283 + oc_ph + cid*1.2)*(1 - s*s)*lv\nx = s*aspect*1.04\ny = y0 - sag + rip\nradius = clamp(0.022 + 0.032*lv + 0.01*oc_hit, 0.018, 0.08)\nangle = s*0.8 + oc_ph*0.2\nv = lv"
+    },
+    {
+      "type": "particles",
+      "emit": "shape",
+      "count": 900,
+      "rate": "140 + 230*min(vol_att, 2) + 490*oc_hit",
+      "speed": "0.3 + 0.35*oc_hit",
+      "spread": 6.28,
+      "gravity": 0.6,
+      "drag": 0.6,
+      "life": 1.9,
+      "size": 6,
+      "streak": 0.06,
+      "blend": "max",
+      "alpha": 1,
+      "color": "palette(0.62 + 0.2*i)"
+    },
+    {
+      "type": "wave",
+      "source": "mix",
+      "shape": "custom",
+      "samples": 240,
+      "smooth": 0.22,
+      "thickness": 3.0,
+      "blend": "max",
+      "alpha": "(0.92)*(0.7 + 0.3*min(dt*60, 1))",
+      "color": "palette(oc_pal + 0.28 + 0.56*t)",
+      "point": "cid = floor(i/40)\nlp = i - cid*40\nkeep = above(lp, 0.5)*below(lp, 38.5)\ns = clamp((lp - 1)/37, 0, 1)*2 - 1\nlv = choose(cid, sub_s, low_s, lm_s, hm_s, pr_s, air_s)\ny0 = ((cid + 0.5)/6*2 - 1)*0.82 + 0.18\nsag = (0.04 + 0.24*lv - 0.08*oc_hit)*(1 - s*s)\nrip = 0.025*sin(s*6.283 + oc_ph + cid*1.2)*(1 - s*s)*lv\nx = s*aspect*1.04\ny = y0 - sag + rip + 0.016*v*(1 - s*s)\nsize = clamp(2.0 + 3.0*lv + 1.4*oc_hit, 1.4, 10)\na = a*keep"
+    },
+    {
+      "type": "wave",
+      "source": "mix",
+      "shape": "custom",
+      "samples": 240,
+      "dots": true,
+      "thickness": 6.0,
+      "blend": "max",
+      "alpha": "(0.96)*(0.7 + 0.3*min(dt*60, 1))",
+      "color": "palette(oc_pal + 0.68 + 0.22*t)",
+      "point": "cid = floor(i/40)\nlp = i - cid*40\nkeep = above(lp, 0.5)*below(lp, 38.5)\ns = clamp((lp - 1)/37, 0, 1)*2 - 1\nlv = choose(cid, sub_s, low_s, lm_s, hm_s, pr_s, air_s)\ny0 = ((cid + 0.5)/6*2 - 1)*0.82 + 0.18\nsag = (0.04 + 0.24*lv - 0.08*oc_hit)*(1 - s*s)\nrip = 0.025*sin(s*6.283 + oc_ph + cid*1.2)*(1 - s*s)*lv\nx = s*aspect*1.04\ny = y0 - sag + rip\nsize = clamp(3.5 + 5.0*lv + 2.0*oc_hit, 3.0, 16)\na = a*keep"
+    }
+  ],
+  "background": {
+    "style": "gradient",
+    "intensity": "0.12 + 0.08*sub_s",
+    "tint": "oc_pal",
+    "spread": 0.25
+  },
+  "post": {
+    "bloom": "0.42 + 0.22*oc_hit",
+    "bloomThreshold": 0.62,
+    "contrast": 1.14,
+    "vignette": 0.38
+  }
+}

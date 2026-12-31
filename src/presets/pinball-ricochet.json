@@ -1,0 +1,70 @@
+{
+  "name": "Pinball Ricochet",
+  "author": "Trance",
+  "description": "A pinball table without the table. Four steel balls sit half hidden at the edges of the screen, each swelling with a range of its own, and on every beat the next one kicks a volley of sparks across the screen. They bounce off all four sides until they burn out, and the cymbals keep adding fine ones.",
+  "palette": "accent",
+  "init": "e0 = 0.5\ne1 = 0.5\ne2 = 0.5\ne3 = 0.5\ne5 = 0.5\nwas = 0\nkick = 0\nroll = 0",
+  "frame": "idle = idle + (below(vol_att, 0.05) - idle)*min(1, dt*(vol_att < 0.05 ? 1.2 : 8))\nh0 = min(sub, 2) + idle*(0.45 + 0.45*sin(time*0.9))\nh1 = min(low, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 1.05))\nh2 = min(lowmid, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 2.1))\nh3 = min(highmid, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 3.15))\nh5 = min(air, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 5.25))\ne0 = e0 + (h0 - e0)*min(1, dt*(h0 > e0 ? 24 : 6))\ne1 = e1 + (h1 - e1)*min(1, dt*(h1 > e1 ? 24 : 6))\ne2 = e2 + (h2 - e2)*min(1, dt*(h2 > e2 ? 24 : 6))\ne3 = e3 + (h3 - e3)*min(1, dt*(h3 > e3 ? 24 : 6))\ne5 = e5 + (h5 - e5)*min(1, dt*(h5 > e5 ? 24 : 6))\nhit = above(beat, 0.82)*below(was, 0.82)\nwas = beat\nkick = max(kick*exp(-dt*8), hit)\nwho = mod(beats, 4)\nfx = choose(who, -aspect, 0, aspect, 0)\nfy = choose(who, 0, 1, 0, -1)\ngo = choose(who, 0, -pi/2, pi, pi/2)\nroll = roll + dt*(0.12 + 0.25*idle + 0.35*e1)\nrad0 = 0.22 + 0.13*e0 + 0.1*kick*equal(who, 0)\nrad1 = 0.22 + 0.13*e2 + 0.1*kick*equal(who, 1)\nrad2 = 0.22 + 0.13*e1 + 0.1*kick*equal(who, 2)\nrad3 = 0.22 + 0.13*e3 + 0.1*kick*equal(who, 3)",
+  "feedback": {
+    "decay": 0.86
+  },
+  "layers": [
+    {
+      "type": "particles",
+      "emit": "point",
+      "x": "fx*0.8",
+      "y": "fy*0.7",
+      "area": 0.12,
+      "count": 900,
+      "rate": "2000*kick",
+      "speed": "1.7 + 0.5*e1",
+      "angle": "go",
+      "spread": 1.9,
+      "drag": 0.25,
+      "edge": "bounce",
+      "life": 2.4,
+      "size": 5,
+      "streak": 0.05,
+      "blend": "max",
+      "alpha": 1,
+      "color": "palette(0.72 - 0.25*t)"
+    },
+    {
+      "type": "particles",
+      "emit": "screen",
+      "count": 400,
+      "rate": "20 + 160*e5",
+      "speed": "0.5 + 0.5*e5",
+      "drag": 0.1,
+      "edge": "bounce",
+      "life": 2,
+      "size": 2.6,
+      "streak": 0.03,
+      "blend": "max",
+      "alpha": 0.8,
+      "color": "palette(0.5 + 0.2*i)"
+    },
+    {
+      "type": "shape",
+      "sides": 64,
+      "instances": 4,
+      "blend": "over",
+      "color": "palette(0.5)",
+      "alpha": 1,
+      "color2": "palette(0.5)",
+      "alpha2": 1,
+      "border": "palette(0.72)",
+      "borderAlpha": 1,
+      "borderWidth": "3 + 8*kick*equal(n, who)",
+      "x": "choose(n, -aspect, 0, aspect, 0)*1.06",
+      "y": "choose(n, 0, 1, 0, -1)*1.1",
+      "radius": "choose(n, rad0, rad1, rad2, rad3)"
+    }
+  ],
+  "post": {
+    "bloom": 0.55,
+    "bloomThreshold": 0.6,
+    "vignette": 0.3
+  },
+  "shade": "side = abs(x)/aspect > abs(y) ? 1 : 0\nball = side > 0.5 ? (x < 0 ? 0 : 2) : (y > 0 ? 1 : 3)\nsize1 = choose(ball, rad0, rad1, rad2, rad3)\nnx = (x - choose(ball, -aspect, 0, aspect, 0)*1.06)/size1\nny = (y - choose(ball, 0, 1, 0, -1)*1.1)/size1\ndd = nx*nx + ny*ny\non = smoothstep(0.985, 0.955, dd)\nnz = sqrt(max(1 - dd, 0))\npx = nx*0.92 + ny*0.39\npy = ny*0.92 - nx*0.39\nlat = asin(clamp(py, -1, 1))\nlon = (atan2(px, nz) + roll)*10/tau\ndu = (0.5 - abs(fract(lon) - 0.5))*tau/10*cos(lat)\ndv = abs(fract(lat/0.52 + 0.5) - 0.5)*0.52\nseam = smoothstep(0.022, 0.009, min(du, dv))\nlip1 = smoothstep(0.042, 0.024, min(du, dv))*(1 - seam)\nplate = 0.7 + 0.6*noise(floor(lon)*3.7, floor(lat/0.52)*5.3 + 2)\nrx = 2*nz*nx\nry = 2*nz*ny\nlamp1 = smoothstep(0.06, -0.02, length((rx + choose(ball, -0.35, 0, 0.35, 0))*1.1, ry - choose(ball, 0.55, -0.62, 0.55, 0.62)) - 0.13)\nlamp2 = smoothstep(0.08, -0.02, abs(length(rx, ry) - 0.93) - 0.03)\nsky = 0.2 + 0.45*pow(max(0.5 + 0.5*(nz*0.7 + ny*0.5 - nx*0.3), 0), 3) + 0.1*sin(ry*9 + rx*2)*smoothstep(1, 0.4, dd)\nmetal = sky*plate*(1 - 0.8*seam) + 0.22*lip1\nmetal = metal*(1 - 0.35*smoothstep(0.35, 0.9, dd)) + 0.4*smoothstep(0.8, 0.98, dd)*(0.35 + 0.65*smoothstep(-0.3, 0.8, ny - 0.4*nx))\nhot = (0.7*lamp1 + 0.3*lamp2)*(1 - 0.75*seam)*(0.8 + 0.2*plate) + 0.6*smoothstep(0.55, 1, dd)*kick*equal(ball, who)\nr = mix(r, r*metal*1.1 + metal*0.45 + hot, on)\ng = mix(g, g*metal*1.1 + metal*0.45 + hot, on)\nb = mix(b, b*metal*1.1 + metal*0.45 + hot, on)"
+}

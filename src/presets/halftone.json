@@ -1,0 +1,47 @@
+{
+  "name": "Halftone",
+  "author": "Trance",
+  "description": "A print screen of dots laid at an angle over the whole picture. The bass, the voices and the cymbals each puff one of three winding arms out of a wandering middle, and the louder the note, the fatter the dots it leaves: specks, then discs, then white with black holes. Every beat sends red ink out between the arms, swelling the dots as it passes.",
+  "palette": "noir",
+  "init": "ph = rand(6)\nway = rand() < 0.5 ? -1 : 1\nfa = 9\nfb = 9\nkr = 1\nkg = 0.2\nkb = 0.2",
+  "frame": "turn = mod(turn + way*dt*(1 + 0.6*min(mid_att, 2)), tau)\nmx = 0.5*sin(time*0.11 + ph)\nmy = 0.25*cos(time*0.14 + ph)\nhit = above(beat, 0.85)\nfa = min(fa + dt*2, 9)\nfb = min(fb + dt*2, 9)\nfa = hit*below(mod(beats, 2), 0.5) > 0.5 ? 0 : fa\nfb = hit*above(mod(beats, 2), 0.5) > 0.5 ? 0 : fb\ne0 = e0 + (min(bass, 2.2) - e0)*min(1, dt*(min(bass, 2.2) > e0 ? 40 : 10))\ne1 = e1 + (min(mid, 2.2) - e1)*min(1, dt*(min(mid, 2.2) > e1 ? 40 : 10))\ne2 = e2 + (min(treb, 2.2) - e2)*min(1, dt*(min(treb, 2.2) > e2 ? 40 : 10))",
+  "feedback": {
+    "decay": 0.988,
+    "zoom": "1.012 + 0.012*e0",
+    "cx": "mx",
+    "cy": "my",
+    "blur": 0.2,
+    "edge": "black"
+  },
+  "layers": [
+    {
+      "type": "shape",
+      "sides": 32,
+      "instances": 3,
+      "x": "mx + 0.2*cos(turn + n*tau/3)",
+      "y": "my + 0.2*sin(turn + n*tau/3)",
+      "radius": "0.11 + 0.07*choose(n, e0, e1, e2)",
+      "color": "palette(0.72)",
+      "alpha": "clamp(0.02 + 0.5*choose(n, e0, e1, e2), 0, 1)",
+      "color2": "palette(0.72)",
+      "alpha2": 0,
+      "blend": "max"
+    },
+    {
+      "type": "shape",
+      "sides": 3,
+      "radius": 0,
+      "color": "palette(0.857)",
+      "alpha": 0,
+      "color2": "black",
+      "alpha2": 0,
+      "code": "kr = r\nkg = g\nkb = b"
+    }
+  ],
+  "post": {
+    "bloom": 0.3,
+    "bloomThreshold": 0.8,
+    "vignette": 0.25
+  },
+  "shade": "u = (x*0.906 + y*0.423)*88\nw = (y*0.906 - x*0.423)*88\nfar = length(x - mx, y - my)\ngate = 0.5 - 0.5*cos(3*(atan2(y - my, x - mx) - turn + way*1.8*log(max(far, 0.05)/0.2)))\nring = exp(-sqr((far - fa)*6))*exp(-0.5*fa) + exp(-sqr((far - fb)*6))*exp(-0.5*fb)\nring = ring*gate*smoothstep(0.05, 0.2, far)\ntop = max(r, max(g, b))\ntone = 0.05 + 0.07*e0 + 0.8*smoothstep(0.02, 0.75, top) + 0.4*ring\nink = smoothstep(-0.035, 0.035, tone + 0.25*(cos(u) + cos(w)) - 0.5)\nlit = smoothstep(0.04, 0.16, top)\ntop = max(top, 0.01)\nred = clamp(1.8*ring - 0.2, 0, 1)*(1 - 0.6*smoothstep(0.3, 0.8, top))\nr = ink*mix(mix(0.5, r/top, lit), kr, red)\ng = ink*mix(mix(0.5, g/top, lit), kg, red)\nb = ink*mix(mix(0.5, b/top, lit), kb, red)"
+}

@@ -344,6 +344,50 @@ void TranceTests::glassKeepsTheDesktopThroughAChange()
     QVERIFY2(engine.error().isEmpty(), qPrintable(engine.error()));
 }
 
+// A gradient too dark for the screen's 256 levels to draw smoothly comes out
+// right on average, mixed from the two levels either side, rather than in
+// steps. Black stays black.
+void TranceTests::darkGradientsShowNoSteps()
+{
+    QSurfaceFormat format;
+    format.setVersion(3, 3);
+    format.setProfile(QSurfaceFormat::CoreProfile);
+    QOpenGLContext context;
+    context.setFormat(format);
+    QOffscreenSurface surface;
+    if (!context.create())
+        QSKIP("No OpenGL context here");
+    surface.setFormat(context.format());
+    surface.create();
+    if (!context.makeCurrent(&surface))
+        QSKIP("No OpenGL context here");
+
+    const int size = 256;
+    QOpenGLFramebufferObject target(size, size);
+    Engine engine;
+    // From black at the left to level 8 of 255 at the right.
+    engine.setPreset(presets::compile(fixture(
+        "{ 'name': 'Dusk', 'post': { 'bloom': 0, 'vignette': 0 },"
+        " 'shade': 'r = max(x/aspect, 0)*8/255; g = r; b = r' }")), 0);
+    engine.render(AudioFrame(), 1.0 / 60, target.handle(), size, size);
+    QVERIFY2(engine.error().isEmpty(), qPrintable(engine.error()));
+    const QImage image = target.toImage();
+    for (int x = 0; x < size; ++x) {
+        const double wanted = std::max((x + 0.5) / size * 2 - 1, 0.0) * 8;
+        double sum = 0;
+        for (int y = 0; y < size; ++y) {
+            const int level = qRed(image.pixel(x, y));
+            QVERIFY2(std::abs(level - wanted) < 1.01,
+                     qPrintable(QString("column %1: %2 for %3").arg(x).arg(level).arg(wanted)));
+            sum += level;
+        }
+        const double mean = sum / size;
+        QVERIFY2(std::abs(mean - wanted) < 0.2,
+                 qPrintable(QString("column %1: %2 on average for %3").arg(x).arg(mean).arg(wanted)));
+        QVERIFY(wanted > 0 || mean == 0);
+    }
+}
+
 // A palette picked in the editor fades in over its two and a half
 // seconds even while a slider is dragged straight after, which sends
 // the same preset with a number changed every frame.

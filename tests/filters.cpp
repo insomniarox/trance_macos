@@ -52,11 +52,16 @@ void TranceTests::featuresAreReadFromThePreset()
     QVERIFY(stages("fill = min(fill + dt*0.1, 2); go = above(beat, 0.8)*above(fill, 1); fill = fill*(1 - go)"));
     QVERIFY(stages("brew = brew + dt*(storm > 0.5 ? -0.1 : 0.1)\nstorm = brew > 1 ? 1 : brew < 0 ? 0 : storm"));
     QVERIFY(stages("run += dt; run = run >= 4 ? 0 : run"));
-    // Not one: a clock, a beat that fades, a glide, a limit nothing comes
-    // back from, or code that doesn't parse.
+    // A glide may be one too, where its own limit decides where it goes.
+    QVERIFY(stages("heat = heat + ((heat > 0.9 ? 0 : 1) - heat)*min(1, dt)"));
+    // Not one: a clock, a beat that fades, a glide, one faster up than down,
+    // a limit nothing comes back from, or code that doesn't parse.
     QVERIFY(!stages("spin = spin + dt*bass_att"));
     QVERIFY(!stages("kick = max(kick - dt*3, above(beat, 0.8))"));
     QVERIFY(!stages("ease = ease + (above(bass, 1) - ease)*min(1, dt*4)"));
+    QVERIFY(!stages("e = e + (h - e)*min(1, dt*(h > e ? 20 : 5)); h = min(sub, 2)"));
+    QVERIFY(!stages("e = e + (min(sub, 2) + idle - e)*min(1, dt*(above(sub, e) > 0.5 ? 20 : 5))"));
+    QVERIFY(!stages("e = e + (h - e)*min(1, dt*(h - e > 0 ? 20 : 5)); h = min(sub, 2)"));
     QVERIFY(!stages("age = age + dt; late = above(age, 9)"));
     QVERIFY(!stages("run = run + dt; run = run > 4 ? 0 : "));
 
@@ -941,10 +946,31 @@ void TranceTests::failedSaveAsChangesNothing()
     QVERIFY(editor.save());
     QCOMPARE(QDir(dir.filePath("presets")).entryList(QDir::Files), QStringList{"mine.json"});
     QCOMPARE(editor.name(), QString("Mine"));
-    // One that is written is a step undo takes back, as it was.
-    QVERIFY(editor.saveAs("Other"));
-    QCOMPARE(editor.name(), QString("Other"));
-    QVERIFY(editor.canUndo());
+}
+
+// The steps before a Save as go along to the copy: taken back and saved, they
+// are still the copy's, in its own file.
+void TranceTests::undoStaysWithTheCopy()
+{
+    QTemporaryDir dir;
+    App app(dir.path(), false);
+    Editor &editor = app.editor();
+    QVERIFY(app.show().select("Aurora"));
+    const QJsonValue before = editor.json().value("feedback");
+    editor.setParam("feedback.decay", 0.5);
+    QVERIFY(editor.saveAs("Mine"));
+    QVERIFY(!editor.dirty());
+    editor.undo();
+    QCOMPARE(editor.json().value("feedback"), before);
+    QCOMPARE(editor.json().value("name").toString(), QString("Mine"));
+    QVERIFY(!editor.json().contains("author"));
+    QVERIFY(editor.dirty());
+    QVERIFY(editor.save());
+    QCOMPARE(QDir(dir.filePath("presets")).entryList(QDir::Files), QStringList{"mine.json"});
+    QCOMPARE(editor.name(), QString("Mine"));
+    editor.redo();
+    QCOMPARE(editor.json().value("name").toString(), QString("Mine"));
+    QVERIFY(editor.json().value("feedback") != before);
 }
 
 void TranceTests::showMovesThroughPresets()

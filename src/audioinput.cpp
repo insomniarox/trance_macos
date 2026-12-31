@@ -111,15 +111,29 @@ AudioFrame AudioInput::analyze() {
 }
 
 double AudioInput::tempo() const {
-    // The middle gap, so a missed or doubled beat doesn't throw it.
-    if (m_beatTimes.size() < 5 || m_clock.elapsed() - m_beatTimes.last() >= 3000)
+    if (m_beatTimes.isEmpty() || m_clock.elapsed() - m_beatTimes.last() >= 3000)
+        return 0;
+    return tempoOf(m_beatTimes);
+}
+
+double AudioInput::tempoOf(const QList<qint64> &beats) {
+    if (beats.size() < 5)
         return 0;
     QList<qint64> gaps;
-    for (int i = 1; i < m_beatTimes.size(); ++i)
-        gaps << m_beatTimes[i] - m_beatTimes[i - 1];
+    for (int i = 1; i < beats.size(); ++i)
+        gaps << beats[i] - beats[i - 1];
     std::sort(gaps.begin(), gaps.end());
-    const qint64 gap = gaps[gaps.size() / 2];
-    return gap > 0 ? 60000.0 / double(gap) : 0;
+    // The middle gap, so a missed or doubled beat doesn't throw it. One gap
+    // is out by up to a frame, as beats are noted once a frame, so those
+    // near it level that out.
+    const qint64 middle = gaps[gaps.size() / 2];
+    qint64 sum = 0, count = 0;
+    for (const qint64 gap : gaps)
+        if (std::abs(gap - middle) <= 60) {
+            sum += gap;
+            ++count;
+        }
+    return sum > 0 ? 60000.0 * double(count) / double(sum) : 0;
 }
 
 void AudioInput::tick() {

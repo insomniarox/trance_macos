@@ -1,0 +1,55 @@
+{
+  "name": "Gamut",
+  "author": "Trance",
+  "description": "The palette drawn as a shape: every color stands where its hue points, as far out as it is strong, and threads tie each to one nearly opposite. Six ranges of the sound push six stretches of the figure out. Another palette is another figure.",
+  "palette": "carnival",
+  "init": "e0 = 0.6\ne1 = 0.6\ne2 = 0.6\ne3 = 0.6\ne4 = 0.6\ne5 = 0.6\nsize0 = 0.75\nsweep = rand(6)\nturn = rand(6)",
+  "frame": "idle = idle + (below(vol_att, 0.05) - idle)*min(1, dt*(vol_att < 0.05 ? 1.2 : 8))\nh0 = min(sub, 2) + idle*(0.5 + 0.45*sin(time*0.9 - 0.00))\ne0 = e0 + max(h0 - e0, 0)*min(1, dt*20) + min(h0 - e0, 0)*min(1, dt*5)\nh1 = min(low, 2) + idle*(0.5 + 0.45*sin(time*0.9 - 1.05))\ne1 = e1 + max(h1 - e1, 0)*min(1, dt*20) + min(h1 - e1, 0)*min(1, dt*5)\nh2 = min(lowmid, 2) + idle*(0.5 + 0.45*sin(time*0.9 - 2.10))\ne2 = e2 + max(h2 - e2, 0)*min(1, dt*20) + min(h2 - e2, 0)*min(1, dt*5)\nh3 = min(highmid, 2) + idle*(0.5 + 0.45*sin(time*0.9 - 3.15))\ne3 = e3 + max(h3 - e3, 0)*min(1, dt*20) + min(h3 - e3, 0)*min(1, dt*5)\nh4 = min(presence, 2) + idle*(0.5 + 0.45*sin(time*0.9 - 4.20))\ne4 = e4 + max(h4 - e4, 0)*min(1, dt*20) + min(h4 - e4, 0)*min(1, dt*5)\nh5 = min(air, 2) + idle*(0.5 + 0.45*sin(time*0.9 - 5.25))\ne5 = e5 + max(h5 - e5, 0)*min(1, dt*20) + min(h5 - e5, 0)*min(1, dt*5)\nlowX = 9\nhighX = -9\nlowY = 9\nhighY = -9\nhx = palette_r(0/12) - 0.5*(palette_g(0/12) + palette_b(0/12))\nhy = 0.866*(palette_g(0/12) - palette_b(0/12))\nlowX = min(lowX, hx)\nhighX = max(highX, hx)\nlowY = min(lowY, hy)\nhighY = max(highY, hy)\nhx = palette_r(1/12) - 0.5*(palette_g(1/12) + palette_b(1/12))\nhy = 0.866*(palette_g(1/12) - palette_b(1/12))\nlowX = min(lowX, hx)\nhighX = max(highX, hx)\nlowY = min(lowY, hy)\nhighY = max(highY, hy)\nhx = palette_r(2/12) - 0.5*(palette_g(2/12) + palette_b(2/12))\nhy = 0.866*(palette_g(2/12) - palette_b(2/12))\nlowX = min(lowX, hx)\nhighX = max(highX, hx)\nlowY = min(lowY, hy)\nhighY = max(highY, hy)\nhx = palette_r(3/12) - 0.5*(palette_g(3/12) + palette_b(3/12))\nhy = 0.866*(palette_g(3/12) - palette_b(3/12))\nlowX = min(lowX, hx)\nhighX = max(highX, hx)\nlowY = min(lowY, hy)\nhighY = max(highY, hy)\nhx = palette_r(4/12) - 0.5*(palette_g(4/12) + palette_b(4/12))\nhy = 0.866*(palette_g(4/12) - palette_b(4/12))\nlowX = min(lowX, hx)\nhighX = max(highX, hx)\nlowY = min(lowY, hy)\nhighY = max(highY, hy)\nhx = palette_r(5/12) - 0.5*(palette_g(5/12) + palette_b(5/12))\nhy = 0.866*(palette_g(5/12) - palette_b(5/12))\nlowX = min(lowX, hx)\nhighX = max(highX, hx)\nlowY = min(lowY, hy)\nhighY = max(highY, hy)\nhx = palette_r(6/12) - 0.5*(palette_g(6/12) + palette_b(6/12))\nhy = 0.866*(palette_g(6/12) - palette_b(6/12))\nlowX = min(lowX, hx)\nhighX = max(highX, hx)\nlowY = min(lowY, hy)\nhighY = max(highY, hy)\nhx = palette_r(7/12) - 0.5*(palette_g(7/12) + palette_b(7/12))\nhy = 0.866*(palette_g(7/12) - palette_b(7/12))\nlowX = min(lowX, hx)\nhighX = max(highX, hx)\nlowY = min(lowY, hy)\nhighY = max(highY, hy)\nhx = palette_r(8/12) - 0.5*(palette_g(8/12) + palette_b(8/12))\nhy = 0.866*(palette_g(8/12) - palette_b(8/12))\nlowX = min(lowX, hx)\nhighX = max(highX, hx)\nlowY = min(lowY, hy)\nhighY = max(highY, hy)\nhx = palette_r(9/12) - 0.5*(palette_g(9/12) + palette_b(9/12))\nhy = 0.866*(palette_g(9/12) - palette_b(9/12))\nlowX = min(lowX, hx)\nhighX = max(highX, hx)\nlowY = min(lowY, hy)\nhighY = max(highY, hy)\nhx = palette_r(10/12) - 0.5*(palette_g(10/12) + palette_b(10/12))\nhy = 0.866*(palette_g(10/12) - palette_b(10/12))\nlowX = min(lowX, hx)\nhighX = max(highX, hx)\nlowY = min(lowY, hy)\nhighY = max(highY, hy)\nhx = palette_r(11/12) - 0.5*(palette_g(11/12) + palette_b(11/12))\nhy = 0.866*(palette_g(11/12) - palette_b(11/12))\nlowX = min(lowX, hx)\nhighX = max(highX, hx)\nlowY = min(lowY, hy)\nhighY = max(highY, hy)\nmidX = 0.5*(lowX + highX)\nmidY = 0.5*(lowY + highY)\nfar = max(0.12, 0.5*length(highX - lowX, highY - lowY))\nturn = mod(turn + dt*(0.05 + 0.13*min(mid_att, 2)), tau)\nsweep = sweep + dt*(0.10 + 0.22*min(low_att, 2) + 0.15*idle)\ngray = below(length(highX - lowX, highY - lowY), 0.1)\nreach = 0.40 + 0.09*sin(sweep*0.7)\nsize0 = size0 + (0.60 + 0.14*e1 - size0)*min(1, dt*14)\nzoom = 1.006 + 0.02*e0",
+  "feedback": {
+    "decay": 0.93,
+    "drain": 0.003,
+    "edge": "black"
+  },
+  "layers": [
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 512,
+      "smooth": 0.4,
+      "thickness": 1.2,
+      "blend": "max",
+      "color": "white",
+      "alpha": 0.9,
+      "point": "k = floor(i/2)\nend = mod(floor((i + 1)/2), 2)\nu = k/256 + end*reach\ncr = palette_r(u)\ncg = palette_g(u)\ncb = palette_b(u)\nl = 0.12 + 0.04*(cr + cg + cb) + gray*(0.15 + 0.2*(cr + cg + cb))\npx = (cr - 0.5*(cg + cb) - midX)/far + l*cos(tau*u)\npy = (0.866*(cg - cb) - midY)/far + l*sin(tau*u)\nw = 6*fract(u)\nheard = mix(choose(w, e0, e1, e2, e3, e4, e5), choose(mod(w + 1, 6), e0, e1, e2, e3, e4, e5), smoothstep(0, 1, fract(w)))\ns = size0*(0.72 + 0.34*heard)\nx = 1.45*s*(px*cos(turn) - py*sin(turn))\ny = s*(px*sin(turn) + py*cos(turn))\nr = cr\ng = cg\nb = cb\na = a*(0.35 + 0.65*min(heard, 1.6))"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 384,
+      "smooth": 0.5,
+      "thickness": 3,
+      "blend": "max",
+      "color": "white",
+      "point": "u = t*1.003\ncr = palette_r(u)\ncg = palette_g(u)\ncb = palette_b(u)\nl = 0.12 + 0.04*(cr + cg + cb) + gray*(0.15 + 0.2*(cr + cg + cb))\npx = (cr - 0.5*(cg + cb) - midX)/far + l*cos(tau*u)\npy = (0.866*(cg - cb) - midY)/far + l*sin(tau*u)\nw = 6*fract(u)\nheard = mix(choose(w, e0, e1, e2, e3, e4, e5), choose(mod(w + 1, 6), e0, e1, e2, e3, e4, e5), smoothstep(0, 1, fract(w)))\ns = size0*(0.72 + 0.34*heard) + 0.10*v\nx = 1.45*s*(px*cos(turn) - py*sin(turn))\ny = s*(px*sin(turn) + py*cos(turn))\nr = cr\ng = cg\nb = cb\nsize = size*(0.6 + 0.8*min(heard, 2))"
+    },
+    {
+      "type": "particles",
+      "emit": "wave",
+      "count": 700,
+      "rate": "40 + 500*beat",
+      "speed": 0.12,
+      "flow": 1,
+      "drag": 0.5,
+      "life": 2.2,
+      "size": 2.4,
+      "blend": "add",
+      "color": "rgb(r, g, b)",
+      "alpha": 0.8
+    }
+  ],
+  "post": {
+    "bloom": 0.7,
+    "bloomThreshold": 0.3,
+    "vignette": 0.3
+  }
+}

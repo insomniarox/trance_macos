@@ -289,10 +289,13 @@ def make():
         {"type": "vectors", "cols": 64, "rows": 48, "length": 8, "thickness": 12, "alpha": 0.2},
         {"type": "vectors", "cols": 64, "rows": 48, "length": 8, "thickness": 12, "alpha": 0.2, "dots": True},
     ]
-    for emit in ["wave", "bars", "edges", "screen", "point", "wave", "screen", "point"]:
+    for emit in ["wave", "bars", "edges", "screen", "point", "shape", "screen", "point"]:
         crowd.append({"type": "particles", "emit": emit, "count": 4000, "rate": 2000, "streak": 0.5, "size": 4,
                       "life": 3, "field": 4, "fieldScale": 8, "fieldSpeed": 3, "swirl": 2, "flow": 2, "area": 2,
                       "alpha": 0.3})
+    # The last two in a room of their own, the camera inside it.
+    for sparks in crowd[-2:]:
+        sparks.update({"depth": 4, "yaw": "time", "distance": 0.5})
     assert len(crowd) == 24
     add({
         "name": "Limit Crowd",
@@ -535,7 +538,8 @@ def killer():
         {"type": "vectors", "cols": 64, "rows": 48, "length": 8, "thickness": 24, "alpha": 0.2},
         {"type": "particles", "emit": "wave", "count": 4000, "rate": 2000, "life": 10, "size": 60,
          "streak": 0.5, "flow": 2, "field": 4, "fieldScale": 8, "fieldSpeed": 3, "swirl": 6, "pull": 6,
-         "edge": "bounce", "alpha": 0.1, "color": "palette(i + t)", "blend": "max"},
+         "edge": "bounce", "alpha": 0.1, "color": "palette(i + t)", "blend": "over", "depth": 4, "yaw": "time",
+         "distance": 3},
     ] + shapes
     assert len(layers) == 24
     return {

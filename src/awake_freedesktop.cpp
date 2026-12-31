@@ -7,6 +7,7 @@
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
+#include <QDBusServiceWatcher>
 
 namespace {
 
@@ -35,6 +36,15 @@ void Awake::ask() {
     }
     if (m_cookie != 0)
         return;
+    // A desktop that starts again has forgotten what it was asked, and the
+    // number it gave with it: the new one is asked afresh.
+    if (!m_restarts) {
+        m_restarts = new QDBusServiceWatcher(m_service, bus, QDBusServiceWatcher::WatchForRegistration, this);
+        connect(m_restarts, &QDBusServiceWatcher::serviceRegistered, this, [this] {
+            m_cookie = 0;
+            ask();
+        });
+    }
     m_asking = true;
     auto *watcher =
         new QDBusPendingCallWatcher(bus.asyncCall(call(m_service, "Inhibit", {"Trance", "Showing music"})), this);

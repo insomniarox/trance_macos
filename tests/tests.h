@@ -32,9 +32,12 @@
 #include <QtEndian>
 #include <QtTest>
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <functional>
+#include <mutex>
 #include <numeric>
+#include <set>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -123,6 +126,8 @@ private slots:
     void paletteTakesNamesListsAndThemeColors();
     void librarySavesBesideTheBuiltins();
     void librarySavesLookalikeNamesApart();
+    void aMendedFileKeepsItsPlace();
+    void palettesAreReadOneWay();
     void libraryExplainsABrokenFile();
     void rotationStepsPastABrokenFile();
     void rotationStepsPastAFileThatChangedWhileRunning();
@@ -154,6 +159,7 @@ private slots:
     void saveMindsAFileChangedOnDisk();
     void ownPresetOpenedByItsPathIsYours();
     void failedSaveAsChangesNothing();
+    void undoStaysWithTheCopy();
     void showMovesThroughPresets();
     void previousGoesBackToWhatWasShowing();
 
@@ -166,6 +172,14 @@ private slots:
     void maxBlendNeverGrowsPastTheLayer();
     void engineHoldsLineWidths();
     void sparksTakeTheColorWhereTheyAreBorn();
+    void sparksAreBornAtAShapesCorners();
+    void onlyAWaveShedsSparksUnseen();
+    void coverHasNoHoles();
+    void coverOutlivesHugeNumbers();
+    void sparksFlyStraightIntoTheNextRoom();
+    void sparksKeepToTheirRoom();
+    void solidLayersHideDeepSparksBehindThem();
+    void sparksWithDepthTurnWithTheirRoom();
     void solidWireframeHidesWhatIsBehindIt();
     void meshShapesAreClosed();
     void solidMeshHidesWhatIsBehindIt();
@@ -175,18 +189,23 @@ private slots:
     void meshCopiesDrawAsLayers();
     void chooseIsTheSameInAShader();
     void clocksStartWithThePreset();
+    void twoWindowsDrawOnePresetApart();
     void solidNeedsBlendOver();
     void checkWarnsOfCodeThatDoesNothing();
     void checkWarnsWhereTheEngineHoldsAValue();
     void engineReportsTheSettingsInEffect();
     void motionBoxesReadTheLastFrame();
+    void codeReadsThePalette();
+    void whatShowsNothingIsNotDrawn();
     void countsFarPastTheTopDrawTheMost();
     void layersLayDownTheSameLightAtAnyFrameRate_data();
     void layersLayDownTheSameLightAtAnyFrameRate();
     void leavingSparksKeepTheirFlow();
     void vectorsFollowThePicturesFlow();
+    void shapesOpacityReadsItsColor();
     void layerLimitsAreToldAndHeld();
     void lightThatPilesUpKeepsItsHue();
+    void barsKeepTheirOwnValues();
     void additiveBecomesBlend();
     void engineRunsThePresetsOwnCode();
 
@@ -199,6 +218,7 @@ private slots:
     void powerOfZeroIsTheSameOnTheCpuAndTheGpu();
     void hugeNumbersNeverSpoilThePicture();
     void glassKeepsTheDesktopThroughAChange();
+    void darkGradientsShowNoSteps();
     void aPaletteFadesOnWhileASliderIsDragged();
     void aWindowWiderThanTheCardStillHasAPicture();
     void blurSpreadsTheSameAtAnyRateAndSize();
@@ -216,6 +236,7 @@ private slots:
     // mashups.cpp
     void engineChangesPresetsWithoutACut();
     void engineDrawsWireframes();
+    void changesLeaveUnseenWavesAlone();
     void changesThatRememberKeepTheirPlace();
     void texturedShapesStaySolidDuringInk();
     void transitionsDrawTheirOwnPatterns();
@@ -228,6 +249,8 @@ private slots:
     void mashupsHoldTogether();
     void mashupsBorrowMotionOnlyFromPresetsThatMove();
     void mashupsTakeTheLightWithTheLayers();
+    void mashupsKeepAShadeWithItsLayers();
+    void mashupsThrowBackTrailsThatGatherLight();
     void overlayNamesTheMashupsPartsAndBlends();
     void mashupsBorrowLayersOnlyFromPresetsThatDraw();
     void mashupsBorrowNoMotionThatSetsItsOwnDecay();
@@ -236,7 +259,28 @@ private slots:
     void engineWaitsForShadersBuiltElsewhere();
     void workerBuildsShadersOnItsOwnThread();
 
+    // morph.cpp
+    void linesSetOffAndArriveAsTheyAre();
+    void dottedLinesKeepTheirDots();
+    void linesKeepTheirPartners();
+    void likeLayersPairUpFirst();
+    void layersTurnIntoOneAnother();
+    void changesStartAsThePresetWas_data();
+    void changesStartAsThePresetWas();
+    void changesOutshineNeitherPreset();
+    void lateFramesDoNotFlash();
+    void hiddenLinesDoNotJumpInFront();
+    void sparksFlyOnInTheNextPreset();
+    void sparksKeepTheirLooks();
+    void sparksLastThroughAChange();
+    void changesInARowKeepTheirSparksInBounds();
+    void sparksThrownTooFarAreGone();
+    void changesAreAsBrightAtAnyFrameRate();
+    void gatherBreaksUpAndSettles();
+    void changesCutShortLeaveNothingBehind();
+
     // music.cpp
+    void tempoIsWithinABeat();
     void captureListsWhatThereIsToHear();
     void captureLeavesOutWhatIsNotPluggedIn();
     void captureStartsAndStops();

@@ -1,0 +1,106 @@
+{
+  "name": "Static",
+  "author": "Trance",
+  "description": "Charged dust between two plates. It clings to one and stands up in bristling strings that grow as the music builds the charge. Every string listens where it stands, the rumble in the middle and the cymbals at the sides, and lengthens, brightens and sways when its range sounds, while feelers reach out of the loud ones. At full charge a hard beat sends it all leaping across in lightning, to gather on the other plate.",
+  "palette": "ultraviolet",
+  "init": "side = -1\ncharge = 0.3\nlift = 0.2\nseed = rand(90)\nspot = rand(90)\nkr = 0.4\nkg = 0.2\nkb = 0.8\npr = 0.8\npg = 0.6\npb = 1",
+  "frame": "charge = min(charge + dt*0.16*min(vol_att, 2), 1.25)\nhard = above(beat, 0.85)\ngo = hard*above(charge, 1)\nside = go > 0.5 ? 0 - side : side\nseed = go > 0.5 ? rand(90) : seed\nspot = hard > 0.5 ? floor(beats)*7.7 : spot\ncharge = charge*(1 - 0.92*go)\nleap = go > 0.5 ? 1 : max(leap - dt*1.4, 0)\nfly = smoothstep(0, 0.4, leap)\nwas = lift\nlift = lift + (0.2 + 0.45*charge + 0.16*min(bass_att, 2)*charge - lift)*min(1, dt*5)\ngrow = clamp((lift - was)/(lift*max(dt*60, 0.01)), -0.2, 0.2)\nsway = sway + dt*(0.5 + 0.8*min(mid_att, 2))\njit = floor(time*22)\ncrackle = mod(jit*2.1, tau)\ne0 = e0 + (min(sub, 2.2) - e0)*min(1, dt*(min(sub, 2.2) > e0 ? 35 : 6))\ne1 = e1 + (min(low, 2.2) - e1)*min(1, dt*(min(low, 2.2) > e1 ? 35 : 6))\ne2 = e2 + (min(lowmid, 2.2) - e2)*min(1, dt*(min(lowmid, 2.2) > e2 ? 35 : 6))\ne3 = e3 + (min(highmid, 2.2) - e3)*min(1, dt*(min(highmid, 2.2) > e3 ? 35 : 6))\ne4 = e4 + (min(presence, 2.2) - e4)*min(1, dt*(min(presence, 2.2) > e4 ? 35 : 6))\ne5 = e5 + (min(air, 2.2) - e5)*min(1, dt*(min(air, 2.2) > e5 ? 35 : 6))\ns0 = mod(s0 + dt*1.5*(0.4 + e0), tau)\ns1 = mod(s1 + dt*2*(0.4 + e1), tau)\ns2 = mod(s2 + dt*2.7*(0.4 + e2), tau)\ns3 = mod(s3 + dt*3.5*(0.4 + e3), tau)\ns4 = mod(s4 + dt*4.5*(0.4 + e4), tau)\ns5 = mod(s5 + dt*5.5*(0.4 + e5), tau)",
+  "feedback": {
+    "decay": 0.55,
+    "edge": "black"
+  },
+  "pixel": "h = 1 - y*side\nppos = clamp(abs(x)/aspect*6 - 0.5, 0, 4.999)\npsoft = ppos - floor(ppos)\npsoft = psoft*psoft*(3 - 2*psoft)\nploud = mix(choose(ppos, e0, e1, e2, e3, e4, e5), choose(ppos + 1, e0, e1, e2, e3, e4, e5), psoft)\npsway = mix(sin(h*5 - choose(ppos, s0, s1, s2, s3, s4, s5)), sin(h*5 - choose(ppos + 1, s0, s1, s2, s3, s4, s5)), psoft)\nbend = (0.02 + 0.034*ploud)*h*psway\nu = x - bend\nu = u*17 + 0.9*sin(u*5.3 + 1) + 0.4*sin(u*11.7) + 40\ntip = floor(u)\ntop = lift*(0.45 + 0.6*ploud)*(0.35 + 1.25*noise(tip*0.77 + seed, 2.5))\npile = below(h, top)\nfil = floor(x*5.5 + seed)\nlane = (fil + 0.5 - seed)/5.5 + 0.05*sin(y*4 + fil*2.4) + 0.012*sin(y*19 + crackle + fil)\ndy = pile > 0.5 ? 0 - side*h*grow : side*min(0.004 + 0.005*charge + 0.075*fly, h*0.8)\ndx = pile > 0.5 ? (tip + 0.5 - u)/17*0.2 : fly*(lane - x)*0.09",
+  "layers": [
+    {
+      "type": "particles",
+      "emit": "screen",
+      "count": 1500,
+      "rate": "165 + 1250*below(time, 1)",
+      "speed": 0.01,
+      "drag": 3,
+      "flow": 1,
+      "field": "0.05 + 0.3*min(air_att, 2)",
+      "fieldScale": 7,
+      "fieldSpeed": 2,
+      "edge": "bounce",
+      "life": 10,
+      "size": 5.4,
+      "color": "palette(0.5 + 0.35*i)",
+      "alpha": 0.95,
+      "blend": "max"
+    },
+    {
+      "type": "particles",
+      "emit": "screen",
+      "count": 400,
+      "rate": "45 + 350*below(time, 1)",
+      "speed": 0.01,
+      "drag": 3,
+      "flow": 1,
+      "field": "0.05 + 0.3*min(air_att, 2)",
+      "fieldScale": 7,
+      "fieldSpeed": 2,
+      "edge": "bounce",
+      "life": 10,
+      "size": 7.6,
+      "color": "palette(0.35 + 0.3*i)",
+      "alpha": 0.85,
+      "blend": "max"
+    },
+    {
+      "type": "particles",
+      "emit": "screen",
+      "count": 700,
+      "rate": "110 + 600*below(time, 1)",
+      "speed": 0.04,
+      "drag": 0.6,
+      "field": 0.1,
+      "fieldScale": 2,
+      "life": 6,
+      "size": 3.4,
+      "color": "palette(0.5 + 0.2*i)",
+      "alpha": "0.5 + 0.3*min(air_att, 2)",
+      "blend": "max"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 480,
+      "thickness": "3.2 + 2*fly",
+      "color": "palette(0.857)",
+      "alpha": 1,
+      "blend": "max",
+      "point": "k = floor(i/60)\ns = (i - k*60)/59\nh1 = fract(sin(k*12.99 + spot)*438.5)\nside2 = 2*mod(k, 2) - 1\nheard = choose(floor(k/2) + 2*floor(h1*1.99), e0, e1, e2, e3, e4, e5)\nreach = fly > 0 ? 2 : lift + (0.15 + 0.45*charge)*heard\ny = side*(1 - s*reach)\nx = (fly > 0 ? (k + 0.2 + 0.6*h1 - 4)*0.25 : side2*(floor(k/2) + 2*floor(h1*1.99) + 0.5)/6)*aspect + 0.3*(noise(y*2 + k*9, spot) - 0.5) + 0.13*(noise(y*8 + k*5, jit) - 0.5) + 0.05*(noise(y*25, jit + k) - 0.5)\na = s == 0 || s == 1 || (fly == 0 && heard < 1.15) ? 0 : a*(fly > 0 ? 1 : (1 - s*s)*min((heard - 1.15)*3, 1))\nsize = size*(1.4 - 0.9*s)"
+    },
+    {
+      "type": "particles",
+      "emit": "wave",
+      "count": 700,
+      "rate": "2600*fly + 700*beat*beat",
+      "speed": 0.35,
+      "drag": 3,
+      "life": 0.6,
+      "size": 2.4,
+      "streak": 0.03,
+      "color": "palette(0.857 - 0.3*t)",
+      "alpha": 0.9,
+      "blend": "add"
+    },
+    {
+      "type": "shape",
+      "sides": 3,
+      "radius": 0,
+      "color": "palette(0.571)",
+      "alpha": 0,
+      "color2": "palette(0.78)",
+      "alpha2": 0,
+      "code": "kr = r\nkg = g\nkb = b\npr = r2\npg = g2\npb = b2"
+    }
+  ],
+  "post": {
+    "bloom": 0.6,
+    "bloomThreshold": 0.5,
+    "vignette": 0.2
+  },
+  "shade": "rise = 1 - y*side\nfar = min(1 - abs(y), 1)\nhum = 0.01*(noise(x*18, sway*6) - 0.5)*(0.6 + 2*fly)\nwarm = (0.06 + 0.24*charge)*exp(-rise*2) + 0.1 + 0.3*fly*fly\nwarm = warm*(0.7 + 0.6*noise(x*3 + sway*0.4, y*1.2))\nwpos = clamp(abs(x)/aspect*6 - 0.5, 0, 4.999)\nwsoft = wpos - floor(wpos)\nwsoft = wsoft*wsoft*(3 - 2*wsoft)\nwloud = mix(choose(wpos, e0, e1, e2, e3, e4, e5), choose(wpos + 1, e0, e1, e2, e3, e4, e5), wsoft)\nwsway = mix(sin(rise*5 - choose(wpos, s0, s1, s2, s3, s4, s5)), sin(rise*5 - choose(wpos + 1, s0, s1, s2, s3, s4, s5)), wsoft)\nbow = (0.02 + 0.034*wloud)*rise*wsway\nq = x - bow\nq = q*17 + 0.9*sin(q*5.3 + 1) + 0.4*sin(q*11.7) + 40\nhair = lift*(0.45 + 0.6*wloud)*(0.35 + 1.25*noise(floor(q)*0.77 + seed, 2.5))\nfur = exp(-sqr((fract(q) - 0.5)*(6 + 14*rise/hair)))*smoothstep(hair, hair*0.55, rise)\nq = (x - bow*0.6)*41 + 90\nhair = lift*(0.45 + 0.6*wloud)*(0.2 + 0.95*noise(floor(q)*0.63 + seed, 7.5))\nfur = fur + 0.4*exp(-sqr((fract(q) - 0.5)*5))*smoothstep(hair, 0, rise)\nwarm = warm + fur*(0.12 + 0.35*charge + 0.55*wloud)*(1 - 0.8*fly)\nrail = smoothstep(0.016 + 0.01*fly, 0.01, far + hum) + 0.35*exp(-far*28)\nrail = rail*(y*side > 0 ? 0.55 + 0.45*charge : 0.4 + 0.6*fly)\nr = r + kr*warm + pr*rail\ng = g + kg*warm + pg*rail\nb = b + kb*warm + pb*rail"
+}

@@ -48,16 +48,21 @@
       "type": "particles",
       "emit": "wave",
       "count": 1800,
-      "rate": "80 + 1000*beat",
+      "rate": "120 + 1500*beat",
       "speed": 0.55,
-      "swirl": 2.5,
+      "swirl": 4,
       "drag": 1.5,
-      "life": 1.4,
+      "life": 1.7,
       "size": 2.5,
       "streak": 0.05,
       "color": "palette(0.1 + 0.8*i)",
       "alpha": 0.8,
-      "blend": "add"
+      "blend": "add",
+      "depth": 1.2,
+      "distance": 3,
+      "pitch": 0.25,
+      "fog": 0.5,
+      "pull": 1.6
     }
   ],
   "post": {

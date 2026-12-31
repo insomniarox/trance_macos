@@ -1,5 +1,6 @@
 // What the engine draws: every preset, wireframes, meshes, solid, check.
 #include "tests.h"
+#include "cover.h"
 
 #include <QOpenGLFunctions>
 
@@ -349,6 +350,371 @@ void TranceTests::sparksTakeTheColorWhereTheyAreBorn()
     QVERIFY(green("screen", "rgb(r, g, b)") > 0);   // born where nothing is drawn: white
 }
 
+// Sparks born at a shape start at the corners of its copies, in the color
+// drawn there, more of them where the copy code sets a higher v and none
+// where nothing of the copy shows.
+void TranceTests::sparksAreBornAtAShapesCorners()
+{
+    QSurfaceFormat format;
+    format.setVersion(3, 3);
+    format.setProfile(QSurfaceFormat::CoreProfile);
+    QOpenGLContext context;
+    context.setFormat(format);
+    QOffscreenSurface surface;
+    if (!context.create())
+        QSKIP("No OpenGL context here");
+    surface.setFormat(context.format());
+    surface.create();
+    if (!context.makeCurrent(&surface))
+        QSKIP("No OpenGL context here");
+
+    // The green pixels left and right of the middle, and at the middle of
+    // either copy: two red squares, 0 on the left and 1 on the right.
+    struct Green {
+        int left = 0, right = 0, inside = 0;
+    };
+    const auto green = [](const char *outline, const char *code, const char *color, double speed) {
+        const CompiledPreset preset = presets::compile(fixture(
+            QString("{ 'feedback': { 'decay': 0 }, 'post': { 'bloom': 0, 'vignette': 0 }, 'layers': [ "
+                    "{ 'type': 'shape', 'sides': 4, 'instances': 2, 'x': 'n - 0.5', 'radius': 0.3, 'alpha': 0, "
+                    "  'border': '#ff0000', 'borderAlpha': '%1', 'code': '%2' }, "
+                    "{ 'type': 'particles', 'emit': 'shape', 'rate': 2000, 'count': 400, 'speed': %4, 'size': 6, "
+                    "  'color': '%3', 'blend': 'over' } ] }")
+                .arg(QLatin1String(outline), QLatin1String(code), QLatin1String(color)).arg(speed)
+                .toUtf8().constData()));
+        QOpenGLFramebufferObject target(256, 256);
+        Engine engine;
+        engine.setPreset(preset, 0);
+        for (int frame = 0; frame < 12; ++frame)
+            engine.render(AudioFrame(), 1.0 / 60, target.handle(), 256, 256);
+        const QImage image = target.toImage();
+        Green count;
+        for (int y = 0; y < image.height(); ++y)
+            for (int x = 0; x < image.width(); ++x)
+                if (qGreen(image.pixel(x, y)) > 64) {
+                    ++(x < 128 ? count.left : count.right);
+                    count.inside += std::abs(y - 128) < 12 && std::abs(std::abs(x - 128) - 64) < 12;
+                }
+        return count;
+    };
+    const Green still = green("1", "", "#00ff00", 0);
+    QVERIFY(still.left > 0 && still.right > 0);
+    QCOMPARE(still.inside, 0);
+    const Green own = green("1", "", "rgb(r, g, b)", 0); // the outline's red
+    QCOMPARE(own.left + own.right, 0);
+    const Green half = green("n", "", "#00ff00", 0);     // copy 0 doesn't show
+    QCOMPARE(half.left, 0);
+    QVERIFY(half.right > 0);
+    const Green first = green("1", "v = 1 - n", "#00ff00", 0.5), second = green("1", "v = n", "#00ff00", 0.5);
+    QVERIFY2(first.left > 1.5 * first.right, qPrintable(QString("%1 %2").arg(first.left).arg(first.right)));
+    QVERIFY2(second.right > 1.5 * second.left, qPrintable(QString("%1 %2").arg(second.left).arg(second.right)));
+}
+
+// What doesn't show sheds no sparks, whatever hides it: the layer's opacity
+// or its own code. A wave does, so that they can come from any line.
+void TranceTests::onlyAWaveShedsSparksUnseen()
+{
+    QSurfaceFormat format;
+    format.setVersion(3, 3);
+    format.setProfile(QSurfaceFormat::CoreProfile);
+    QOpenGLContext context;
+    context.setFormat(format);
+    QOffscreenSurface surface;
+    if (!context.create())
+        QSKIP("No OpenGL context here");
+    surface.setFormat(context.format());
+    surface.create();
+    if (!context.makeCurrent(&surface))
+        QSKIP("No OpenGL context here");
+
+    // The green pixels of the sparks born at a red layer.
+    const auto sparks = [](const char *layer, const char *place) {
+        const CompiledPreset preset = presets::compile(fixture(
+            QString("{ 'feedback': { 'decay': 0 }, 'post': { 'bloom': 0, 'vignette': 0 }, 'layers': [ { %1 }, "
+                    "{ 'type': 'particles', 'emit': '%2', 'rate': 2000, 'count': 400, 'speed': 0, 'size': 6, "
+                    "  'color': '#00ff00', 'blend': 'over' } ] }")
+                .arg(QLatin1String(layer), QLatin1String(place)).toUtf8().constData()));
+        QOpenGLFramebufferObject target(128, 128);
+        Engine engine;
+        engine.setPreset(preset, 0);
+        for (int frame = 0; frame < 6; ++frame)
+            engine.render(AudioFrame(), 1.0 / 60, target.handle(), 128, 128);
+        const QImage image = target.toImage();
+        int count = 0;
+        for (int y = 0; y < image.height(); ++y)
+            for (int x = 0; x < image.width(); ++x)
+                count += qGreen(image.pixel(x, y)) > 64;
+        return count;
+    };
+    for (const auto &[type, place] : {std::pair("bars", "bars"), std::pair("wireframe", "wave"),
+                                      std::pair("mesh", "wave"), std::pair("wave", "wave")}) {
+        const auto with = [&, type = type, place = place](const char *alpha, const char *point) {
+            const QString layer = QString("'type': '%1', 'color': '#ff0000', 'alpha': %2, 'point': '%3'")
+                                      .arg(QLatin1String(type), QLatin1String(alpha), QLatin1String(point));
+            return sparks(layer.toUtf8().constData(), place);
+        };
+        const bool wave = QLatin1String(type) == QLatin1String("wave");
+        QVERIFY2(with("1", "") > 0, type);
+        QVERIFY2((with("0", "") > 0) == wave, type);
+        QVERIFY2((with("1", "a = 0") > 0) == wave, type);
+    }
+}
+
+// The map of what is solid, by its own: a ball turned every way covers all of
+// its disc, whichever way round its faces go, and hides only what is behind.
+void TranceTests::coverHasNoHoles()
+{
+    const mesh::Geometry ball = mesh::build("sphere", 2);
+    constexpr float Distance = 3, Radius = 0.6f;
+    for (int turn = 0; turn < 24; ++turn) {
+        const float yaw = float(turn) * 0.37f, pitch = float(turn) * 0.23f;
+        const auto corner = [&](int k) {
+            const float *p = &ball.place[size_t(ball.corners[size_t(k)]) * 3];
+            const float x = p[0] * std::cos(yaw) + p[2] * std::sin(yaw), back = p[2] * std::cos(yaw) - p[0] * std::sin(yaw);
+            const float y = p[1] * std::cos(pitch) + back * std::sin(pitch), z = back * std::cos(pitch) - p[1] * std::sin(pitch);
+            const float scale = Radius * Distance / (Distance + z * Radius);
+            return Cover::Corner{x * scale, y * scale, z * Radius};
+        };
+        Cover cover;
+        QVERIFY(!cover.hides(0, 0, 100));
+        for (int f = 0; f < ball.faces(); ++f) {
+            const int at = ball.first[size_t(f)];
+            if (f % 2)
+                cover.add(corner(at), corner(at + 1), corner(at + 2), Distance);
+            else
+                cover.add(corner(at), corner(at + 2), corner(at + 1), Distance);
+        }
+        for (float r = 0; r < Radius * 0.9f; r += 0.013f)
+            for (float a = 0; a < 6.28f; a += 0.1f) {
+                const float x = r * std::cos(a), y = r * std::sin(a);
+                QVERIFY2(cover.hides(x, y, 0), qPrintable(QString("a hole at %1, %2, turn %3").arg(x).arg(y).arg(turn)));
+                QVERIFY(!cover.hides(x, y, -Radius));
+            }
+        QVERIFY(!cover.hides(0.8f, 0, 100));
+        cover.clear();
+        QVERIFY(!cover.hides(0, 0, 100));
+    }
+    // A face that leans away hides more on its near side than on its far one.
+    Cover leaning;
+    leaning.add({-0.9f, -0.9f, -1}, {-0.9f, 0.9f, -1}, {0.9f, 0, 2}, Distance);
+    QVERIFY(leaning.hides(-0.85f, 0, -0.7f));
+    QVERIFY(!leaning.hides(0.7f, 0, 0));
+    QVERIFY(leaning.hides(0.7f, 0, 2));
+}
+
+// A change takes sparks out of one room into another that is turned another
+// way. On the screen they go on the way they went.
+void TranceTests::sparksFlyStraightIntoTheNextRoom()
+{
+    const auto room = [](float depth, float yaw, float pitch) {
+        return Sparks{0, 0, 0.4f, 0.4f, 0.5f, 1, 0, 0, 100, 0, 0, 1, 0, 0, 0, 0, 0.01f, 1, depth, 0,
+                      "point", "none", Brush::Turn(yaw, pitch, 0), Brush::SheetView{3, 1, 0, 0, 0, 0, 1}, 1.6f};
+    };
+    const Sparks flat = room(0, 0, 0), quarter = room(1.5f, 1.57f, 0), back = room(1.5f, 3.14f, 0.4f);
+    const float white[3] = {1, 1, 1};
+    for (const auto &[from, into] : {std::pair{&flat, &quarter}, {&flat, &back}, {&quarter, &flat}, {&back, &flat},
+                                     {&quarter, &back}, {&flat, &flat}}) {
+        Dice dice;
+        Brush brush;
+        std::vector<Sparks::Seen> seen;
+        std::vector<Spark> left, came;
+        for (int i = 0; i < 200; ++i)
+            left.push_back(from->born({}, dice));
+        // Where each is seen, frame by frame: how far it goes on the screen.
+        const auto fly = [&](const Sparks &in, std::vector<Spark> &sparks) {
+            std::vector<QPointF> before, gone;
+            for (int frame = 0; frame < 2; ++frame) {
+                in.move(sparks, 1.f / 60, 0);
+                for (size_t i = 0; i < sparks.size(); ++i) {
+                    in.draw(sparks[i], white, 1, 1, brush, seen);
+                    const QPointF at(sparks[i].look.x, sparks[i].look.y);
+                    if (frame == 0)
+                        before.push_back(at);
+                    else
+                        gone.push_back(at - before[i]);
+                }
+            }
+            return gone;
+        };
+        const std::vector<QPointF> went = fly(*from, left);
+        Sparks::handOver(left, came, 1, dice);
+        into->land(came, 4, dice);
+        const std::vector<QPointF> goes = fly(*into, came);
+        QCOMPARE(goes.size(), went.size());
+        double off = 0, all = 0;
+        for (size_t i = 0; i < went.size(); ++i) {
+            off += std::hypot(goes[i].x() - went[i].x(), goes[i].y() - went[i].y());
+            all += std::hypot(went[i].x(), went[i].y());
+        }
+        // What flies towards the camera or away seems to turn a little: a flat
+        // preset has no such way to go.
+        QVERIFY2(off < 0.2 * all, qPrintable(QString("%1 of the way is off").arg(off / all)));
+    }
+}
+
+// The flight of sparks, worked out with no graphics card and no preset.
+void TranceTests::sparksKeepToTheirRoom()
+{
+    Sparks s{0.2f, -0.1f, 0.5f, 2.f, 1.f, 6.28f, 0.5f, 0.2f, 1e6f, 0, 0.3f, 2, 0.1f, 0.4f, 0.6f, 0, 0.01f, 1, 1.5f, 0,
+             "point", "bounce", Brush::Turn(0.7f, 0.4f, 0.2f), Brush::SheetView{3, 1, 0.2f, -0.1f, 0, 0, 1}, 1.6f};
+    Dice dice;
+    std::vector<Spark> sparks;
+    for (int i = 0; i < Sparks::Run; ++i)
+        sparks.push_back(s.born({}, dice));
+    const Sparks::Flow still = [](float *, float *, int) {};
+    for (int frame = 0; frame < 600; ++frame) {
+        s.move(sparks, 1.f / 60, frame / 60.0);
+        s.carry(sparks.data(), int(sparks.size()), still);
+        for (const Spark &p : sparks)
+            QVERIFY(std::abs(p.x) <= 1.6f && std::abs(p.y) <= 1 && std::abs(p.z) <= 1.5f);
+    }
+    QCOMPARE(sparks.size(), size_t(Sparks::Run));
+    // A flow that moves nothing leaves each where it is, though its place goes
+    // to the screen and back.
+    const std::vector<Spark> before = sparks;
+    s.flow = 1;
+    s.carry(sparks.data(), int(sparks.size()), still);
+    for (size_t i = 0; i < sparks.size(); ++i)
+        QVERIFY(std::abs(sparks[i].x - before[i].x) + std::abs(sparks[i].y - before[i].y) +
+                    std::abs(sparks[i].z - before[i].z) < 1e-4f);
+    // A change hands over all that are left at a share of 1, up to the most.
+    std::vector<Spark> left(size_t(Sparks::Most) + 500, before.front()), came;
+    Sparks::handOver(left, came, 1, dice);
+    QCOMPARE(came.size(), size_t(Sparks::Most));
+    QCOMPARE(left.size(), size_t(500));
+}
+
+// A formula that runs away throws a mesh's corners past what a float holds.
+// Such a face is left out; it used to write outside the map and crash.
+void TranceTests::coverOutlivesHugeNumbers()
+{
+    constexpr float Endless = std::numeric_limits<float>::infinity(), Nothing = std::numeric_limits<float>::quiet_NaN();
+    const float values[] = {0, -0.5f, 1, 1e8f, -3e38f, 3e38f, Endless, -Endless, Nothing};
+    Cover cover;
+    for (float a : values)
+        for (float b : values)
+            for (float c : values)
+                for (float d : values)
+                    for (float e : values)
+                        for (float f : values)
+                            cover.add({a, b, 0}, {c, d, 0.5f}, {e, f, -1}, 3);
+    cover.clear();
+    cover.add({-0.5f, -0.5f, 0}, {0.5f, -0.5f, 0}, {0, 0.5f, 0}, 3);
+    QVERIFY(cover.hides(0, 0, 1));
+    QVERIFY(!cover.hides(0, 0, -1));
+}
+
+// Sparks left in the middle of a solid ball are behind its near side: only
+// with depth do they know it, and only a ball that shows and paints hides them.
+void TranceTests::solidLayersHideDeepSparksBehindThem()
+{
+    QSurfaceFormat format;
+    format.setVersion(3, 3);
+    format.setProfile(QSurfaceFormat::CoreProfile);
+    QOpenGLContext context;
+    context.setFormat(format);
+    QOffscreenSurface surface;
+    if (!context.create())
+        QSKIP("No OpenGL context here");
+    surface.setFormat(context.format());
+    surface.create();
+    if (!context.makeCurrent(&surface))
+        QSKIP("No OpenGL context here");
+
+    // The sparks are some pixels wide in a picture this small, so that the one
+    // looked at is well inside them, whoever draws.
+    const char *body = "";
+    const auto shown = [&body](const char *ball, const char *room) {
+        const CompiledPreset preset = presets::compile(fixture(
+            QString("{ 'feedback': { 'decay': 0 }, 'post': { 'bloom': 0, 'vignette': 0 }, 'layers': [ "
+                    "{ %3, 'color': '#ff0000', 'fill': 1, %1 }, "
+                    "{ 'type': 'particles', 'rate': 2000, 'count': 100, 'speed': 0, 'size': 40, "
+                    "  'color': '#00ff00', 'blend': 'over', %2 } ] }")
+                .arg(QLatin1String(ball), QLatin1String(room), QLatin1String(body)).toUtf8().constData()));
+        QOpenGLFramebufferObject target(128, 128);
+        Engine engine;
+        engine.setPreset(preset, 0);
+        for (int frame = 0; frame < 6; ++frame)
+            engine.render(AudioFrame(), 1.0 / 60, target.handle(), 128, 128);
+        return qGreen(target.toImage().pixel(64, 64)) > 64;
+    };
+    const char *const solid = "'solid': true, 'blend': 'over'";
+    for (const char *const each : {"'type': 'mesh', 'shape': 'sphere'", "'type': 'wireframe', 'form': 'sphere'"}) {
+        body = each;
+        QVERIFY(shown(solid, "'depth': 0"));
+        QVERIFY(shown(solid, "'depth': 0, 'streak': 0.1")); // at rest, a streak is a dot
+        QVERIFY(!shown(solid, "'depth': 1"));
+        QVERIFY(!shown(solid, "'depth': 1, 'streak': 0.1"));
+        QVERIFY(shown("'solid': false, 'blend': 'over'", "'depth': 1"));
+        QVERIFY(shown("'solid': true, 'blend': 'add'", "'depth': 1"));
+        QVERIFY(shown("'solid': true, 'blend': 'over', 'alpha': 0", "'depth': 1"));
+        // Beside the ball nothing hides them.
+        QVERIFY(shown("'solid': true, 'blend': 'over', 'x': 0.9, 'radius': 0.3", "'depth': 1"));
+    }
+}
+
+// Sparks sent to the right fly to the right, and away once the room is turned
+// a quarter: then they stay in the middle. Born on a mesh, they start as far
+// away as the corner is, so turned with it they stay on it.
+void TranceTests::sparksWithDepthTurnWithTheirRoom()
+{
+    QSurfaceFormat format;
+    format.setVersion(3, 3);
+    format.setProfile(QSurfaceFormat::CoreProfile);
+    QOpenGLContext context;
+    context.setFormat(format);
+    QOffscreenSurface surface;
+    if (!context.create())
+        QSKIP("No OpenGL context here");
+    surface.setFormat(context.format());
+    surface.create();
+    if (!context.makeCurrent(&surface))
+        QSKIP("No OpenGL context here");
+
+    // The columns from the first green pixel to the last.
+    const auto columns = [](const char *layers) {
+        const CompiledPreset preset = presets::compile(fixture(
+            QString("{ 'feedback': { 'decay': 0 }, 'post': { 'bloom': 0, 'vignette': 0 }, 'layers': [ %1 ] }")
+                .arg(QLatin1String(layers)).toUtf8().constData()));
+        QOpenGLFramebufferObject target(128, 128);
+        Engine engine;
+        engine.setPreset(preset, 0);
+        for (int frame = 0; frame < 30; ++frame)
+            engine.render(AudioFrame(), 1.0 / 60, target.handle(), 128, 128);
+        const QImage image = target.toImage();
+        int first = 128, last = -1;
+        for (int y = 0; y < 128; ++y)
+            for (int x = 0; x < 128; ++x)
+                if (qGreen(image.pixel(x, y)) > 64) {
+                    first = std::min(first, x);
+                    last = std::max(last, x);
+                }
+        return std::pair(first, last);
+    };
+    const auto sent = [&](const char *room) {
+        return columns(QString("{ 'type': 'particles', 'rate': 2000, 'count': 1000, 'speed': 1, 'angle': 0, "
+                               "  'spread': 0, 'drag': 0, 'size': 4, 'fog': 0, 'color': '#00ff00', %1 }")
+                           .arg(QLatin1String(room)).toUtf8().constData());
+    };
+    QVERIFY(sent("'depth': 2").second > 85);
+    const auto [first, last] = sent("'depth': 2, 'yaw': 1.5708");
+    QVERIFY2(first > 58 && last < 70, qPrintable(QString("%1 to %2").arg(first).arg(last)));
+
+    const auto shed = [&](const char *turned) {
+        return columns(QString("{ 'type': 'mesh', 'shape': 'sphere', 'color': '#ff0000', 'radius': 0.5, 'pitch': 0, "
+                               "  'thickness': 0 }, "
+                               "{ 'type': 'particles', 'emit': 'wave', 'rate': 2000, 'count': 1000, 'speed': 0, "
+                               "  'size': 4, 'fog': 0, 'color': '#00ff00', 'depth': 1, %1 }")
+                           .arg(QLatin1String(turned)).toUtf8().constData());
+    };
+    // Spun fast enough to leave the corners' places on the screen, a ball of
+    // sparks is as wide as ever; sparks on a flat disc would narrow to a line.
+    const auto still = shed("'yaw': 0"), spun = shed("'yaw': 'above(time, 0.4)*1.5708'");
+    QVERIFY(still.second - still.first > 50);
+    QVERIFY2(std::abs((spun.second - spun.first) - (still.second - still.first)) < 8,
+             qPrintable(QString("%1 to %2, %3 to %4").arg(still.first).arg(still.second).arg(spun.first).arg(spun.second)));
+}
+
 // A solid wireframe paints black under its lines, so what is behind it
 // (here a white layer drawn first) is hidden, in every style.
 void TranceTests::solidWireframeHidesWhatIsBehindIt()
@@ -627,6 +993,61 @@ void TranceTests::meshCopiesDrawAsLayers()
     QVERIFY(together != draw({layers[0]}));
 }
 
+// Two windows, each drawing the preset of the moment on a thread of its own,
+// as two screens' wallpapers do. They are handed the same compiled preset,
+// and what one keeps in it to draw faster the other must not see: the
+// ThreadSanitizer run fails if it does.
+void TranceTests::twoWindowsDrawOnePresetApart()
+{
+    QSurfaceFormat format;
+    format.setVersion(3, 3);
+    format.setProfile(QSurfaceFormat::CoreProfile);
+    QOffscreenSurface surfaces[2];
+    for (QOffscreenSurface &surface : surfaces) {
+        surface.setFormat(format);
+        surface.create();
+    }
+    const CompiledPreset preset = presets::compile(fixture(
+        "{ 'name': 'Shared', 'pixel': 'zoom = 1 + 0.01*rad', 'layers': ["
+        "  { 'type': 'wave', 'color': 'palette(t)', 'point': 'y = y + 0.1*sin(9*t)' },"
+        "  { 'type': 'terrain', 'color': 'hsv(t, 1, v)' },"
+        "  { 'type': 'particles', 'color': 'palette(t)', 'rate': 600, 'flow': 1 },"
+        "  { 'type': 'vectors', 'color': 'palette(v)' } ] }"));
+    QVERIFY(preset.ok());
+    // Made here in turn, as Qt makes windows, and only drawn with there.
+    QOpenGLContext contexts[2];
+    for (QOpenGLContext &context : contexts) {
+        context.setFormat(format);
+        if (!context.create())
+            QSKIP("No OpenGL context here");
+    }
+    std::atomic<int> drawn = 0;
+    std::mutex turn;
+    const auto draw = [&](int window) {
+        std::unique_lock lock(turn);
+        QVERIFY(contexts[window].makeCurrent(&surfaces[window]));
+        QOpenGLFramebufferObject target(64, 64);
+        Engine engine;
+        engine.setPreset(preset, 0);
+        lock.unlock();
+        for (int frame = 0; frame < 10; ++frame)
+            engine.render(AudioFrame(), 1.0 / 60, target.handle(), 64, 64);
+        drawn += engine.error().isEmpty();
+        lock.lock();
+    };
+    QThread *threads[2];
+    for (int window = 0; window < 2; ++window) {
+        threads[window] = QThread::create(draw, window);
+        contexts[window].moveToThread(threads[window]);
+        threads[window]->start();
+    }
+    for (QThread *thread : threads) {
+        thread->wait();
+        delete thread;
+    }
+    QCOMPARE(drawn.load(), 2);
+}
+
 // Four stripes, each a brightness choose() takes by where the pixel is, with
 // the numbers below the first and past the last held to those there are.
 void TranceTests::chooseIsTheSameInAShader()
@@ -850,6 +1271,33 @@ void TranceTests::checkWarnsOfCodeThatDoesNothing()
              QStringList());
     QCOMPARE(said("{ 'name': 'Sparks', 'layers': [ { 'type': 'mesh' }, { 'type': 'particles', 'emit': 'wave' } ] }"),
              QStringList());
+    QCOMPARE(said("{ 'name': 'Sparks', 'layers': [ { 'type': 'wave' }, { 'type': 'particles', 'emit': 'shape' } ] }"),
+             QStringList{"layers.1.emit"});
+    QCOMPARE(said("{ 'name': 'Sparks', 'layers': [ { 'type': 'shape', 'code': 'v = bass' },"
+                  "  { 'type': 'particles', 'emit': 'shape' } ] }"),
+             QStringList());
+
+    // One that never shows sheds none, unless it is a wave with opacity 0.
+    for (const auto &[layer, warned] :
+         {std::pair("'type': 'mesh', 'alpha': 0", true), std::pair("'type': 'wireframe', 'alpha': 0", true),
+          std::pair("'type': 'wave', 'enabled': false", true), std::pair("'type': 'wave', 'alpha': 0", false),
+          std::pair("'type': 'mesh', 'alpha': 'bass'", false), std::pair("'type': 'mesh', 'enabled': 'beat'", false),
+          std::pair("'type': 'mesh', 'alpha': 0, 'point': 'a = v'", false),
+          std::pair("'type': 'mesh', 'alpha': 0 }, { 'type': 'wave'", false)}) {
+        const QStringList paths = said(QString("{ 'name': 'Sparks', 'layers': [ { %1 }, { 'type': 'particles', 'emit': 'wave' } ] }")
+                                           .arg(QLatin1String(layer)).toUtf8().constData());
+        QVERIFY2(paths.join(' ').contains(".emit") == warned, layer);
+    }
+    QCOMPARE(said("{ 'name': 'Sparks', 'layers': [ { 'type': 'shape', 'alpha': 0, 'borderAlpha': 1 },"
+                  "  { 'type': 'particles', 'emit': 'shape' } ] }"),
+             QStringList());
+
+    // Their camera shows only with depth.
+    QCOMPARE(said("{ 'name': 'Sparks', 'layers': [ { 'type': 'particles', 'pitch': 1 } ] }"), QStringList{"layers.0.pitch"});
+    QCOMPARE(said("{ 'name': 'Sparks', 'layers': [ { 'type': 'particles', 'depth': 0, 'yaw': 'time' } ] }"),
+             QStringList{"layers.0.yaw"});
+    QCOMPARE(said("{ 'name': 'Sparks', 'layers': [ { 'type': 'particles', 'pitch': 1, 'depth': 'bass' } ] }"),
+             QStringList());
 }
 
 // Where the engine holds a setting to a range, a number past it draws
@@ -1015,6 +1463,90 @@ void TranceTests::motionBoxesReadTheLastFrame()
 }
 
 // A count far past its top, typed or worked out by a formula, draws as
+// Code reads the palette's colors as a color box does, wherever it runs: at a
+// point, in a frame, and on the card, in shade and in pixel.
+void TranceTests::codeReadsThePalette()
+{
+    QSurfaceFormat format;
+    format.setProfile(QSurfaceFormat::CoreProfile);
+    QOpenGLContext context;
+    context.setFormat(format);
+    QOffscreenSurface surface;
+    if (!context.create())
+        QSKIP("No OpenGL context here");
+    surface.setFormat(context.format());
+    surface.create();
+    if (!context.makeCurrent(&surface))
+        QSKIP("No OpenGL context here");
+    QOpenGLFramebufferObject target(64, 64);
+    const auto middle = [&](const QString &code, const QString &layer) {
+        const QString preset =
+            QString("{ 'name': 'Colors', 'palette': ['#102030', '#e08020', '#3060c0'], 'feedback': { 'decay': 0 }, "
+                    "'post': { 'bloom': 0, 'vignette': 0, 'grain': 0 }, %1 'layers': [ %2 ] }").arg(code, layer);
+        const CompiledPreset compiled = presets::compile(fixture(qPrintable(preset)));
+        Engine engine;
+        engine.setPreset(compiled, 0);
+        for (int frame = 0; frame < 3; ++frame)
+            engine.render(AudioFrame(), 1.0 / 60, target.handle(), 64, 64);
+        return compiled.ok() && engine.error().isEmpty() ? target.toImage().pixelColor(32, 32) : QColor();
+    };
+    const QString square = "{ 'type': 'shape', 'sides': 4, 'radius': 2, 'blend': 'over', 'alpha': 1, 'alpha2': 1, %1 }";
+    for (const QString at : {"0", "0.2", "0.45", "1.9", "-0.3"}) {
+        const auto each = [&at](const QString &lines) { return QString(lines).replace("?", at); };
+        const QColor wanted = middle("", square.arg(each("'color': 'palette(?)', 'color2': 'palette(?)'")));
+        QVERIFY(wanted.isValid());
+        const QString copy = "'code': 'r = palette_r(?); g = palette_g(?); b = palette_b(?); r2 = r; g2 = g; b2 = b'";
+        const QString frame = "'frame': 'pr = palette_r(?); pg = palette_g(?); pb = palette_b(?)',";
+        const QString shade = "'shade': 'r = palette_r(?); g = palette_g(?); b = palette_b(?)',";
+        QCOMPARE(middle("", square.arg(each(copy))), wanted);
+        QCOMPARE(middle(each(frame), square.arg("'color': 'rgb(pr, pg, pb)', 'color2': 'rgb(pr, pg, pb)'")), wanted);
+        // The card has the colors in 8 bits.
+        const QColor seen = middle(each(shade), "");
+        QVERIFY2(std::abs(seen.red() - wanted.red()) <= 2 && std::abs(seen.green() - wanted.green()) <= 2 &&
+                     std::abs(seen.blue() - wanted.blue()) <= 2, qPrintable(at + ": " + seen.name() + ", not " + wanted.name()));
+    }
+    // In pixel it decides where the picture goes: the shader has to build.
+    QVERIFY(middle("'pixel': 'zoom = 1 + 0.1*palette_r(rad)',", square.arg("'color': 'red'")).isValid());
+}
+
+// What has no opacity takes no triangles, in every layer made of lines, dots or
+// faces; one end that shows is enough for a line.
+void TranceTests::whatShowsNothingIsNotDrawn()
+{
+    QSurfaceFormat format;
+    format.setProfile(QSurfaceFormat::CoreProfile);
+    QOpenGLContext context;
+    context.setFormat(format);
+    QOffscreenSurface surface;
+    if (!context.create())
+        QSKIP("No OpenGL context here");
+    surface.setFormat(context.format());
+    surface.create();
+    if (!context.makeCurrent(&surface))
+        QSKIP("No OpenGL context here");
+    QOpenGLFramebufferObject target(64, 64);
+    const auto vertices = [&](const QString &layer) {
+        Engine engine;
+        engine.setPreset(presets::compile(fixture(qPrintable("{ 'layers': [ " + layer + " ] }"))), 0);
+        // What a frame drew is known by the next.
+        for (int frame = 0; frame < 2; ++frame)
+            engine.render(AudioFrame(), 1.0 / 60, target.handle(), 64, 64);
+        return engine.vertexCount();
+    };
+    const int none = vertices("");
+    for (const char *layer : {"'type': 'wave'", "'type': 'wave', 'dots': 1", "'type': 'wireframe'",
+                              "'type': 'wireframe', 'style': 'dots'", "'type': 'wireframe', 'solid': true, 'fill': 1",
+                              "'type': 'mesh'", "'type': 'mesh', 'solid': true, 'fill': 1", "'type': 'terrain'"}) {
+        const QString shown = "{ " + QString(layer) + " }", clear = "{ " + QString(layer) + ", 'alpha': 0 }";
+        QVERIFY2(vertices(shown) > none, layer);
+        QVERIFY2(vertices(clear) == none, layer);
+    }
+    // Every other point of a line of 100: each piece has an end that shows.
+    const QString wave = "{ 'type': 'wave', 'shape': 'line', 'samples': 100, 'point': '%1' }";
+    QCOMPARE(vertices(wave.arg("a = mod(i, 2)")), vertices(wave.arg("a = 1")));
+    QCOMPARE(vertices(wave.arg("a = i < 50")) - none, 50 * 6);
+}
+
 // the most there can be, never as the fewest.
 void TranceTests::countsFarPastTheTopDrawTheMost()
 {
@@ -1205,6 +1737,45 @@ void TranceTests::vectorsFollowThePicturesFlow()
     // rad at 0.5 everywhere takes the zoom curve away: any curve draws alike.
     QVERIFY(draw("rad = 0.5", "x = x") == draw("zoomexp = 1", "x = x"));
     QVERIFY(plain != draw("zoomexp = 1", "x = x"));
+    // Each arrow starts from the frame's values, as each pixel does: a name
+    // the pixel code adds to counts from there, not from the arrow before.
+    QVERIFY(draw("total = total + 1; dx = 0.01*total", "x = x") == draw("dx = 0.01", "x = x"));
+    QVERIFY(draw("total = total + x; dx = 0.01*total", "x = x") == draw("dx = 0.01*x", "x = x"));
+}
+
+// A copy's color is worked out before its opacity, which may read it: the
+// center's its own color, the rim's both colors and the center's opacity.
+void TranceTests::shapesOpacityReadsItsColor()
+{
+    QSurfaceFormat format;
+    format.setVersion(3, 3);
+    format.setProfile(QSurfaceFormat::CoreProfile);
+    QOpenGLContext context;
+    context.setFormat(format);
+    QOffscreenSurface surface;
+    if (!context.create())
+        QSKIP("No OpenGL context here");
+    surface.setFormat(context.format());
+    surface.create();
+    if (!context.makeCurrent(&surface))
+        QSKIP("No OpenGL context here");
+    const auto draw = [](const QString &alpha, const QString &alpha2, const QString &code) {
+        const CompiledPreset preset = presets::compile(fixture(
+            QString("{ 'name': 'Clear', 'feedback': { 'decay': 0 }, 'layers': [ { 'type': 'shape', 'instances': 100,"
+                    " 'radius': 0.1, 'x': '3*t - 1.5', 'y': '0.8*sin(n)', 'color': 'hsv(t, 1, 1)',"
+                    " 'color2': 'hsv(1 - t, 1, 1)', 'alpha': '%1', 'alpha2': '%2', 'code': '%3' } ] }")
+                .arg(alpha, alpha2, code).toUtf8().constData()));
+        QOpenGLFramebufferObject target(256, 144);
+        Engine engine;
+        engine.setPreset(preset, 0);
+        for (int frame = 0; frame < 2; ++frame)
+            engine.render(AudioFrame(), 1.0 / 60, target.handle(), 256, 144);
+        return preset.ok() ? target.toImage() : QImage();
+    };
+    const QImage inCode = draw("1", "1", "a = 0.8*r\\na2 = 0.5*g2 + 0.5*a");
+    QVERIFY(!inCode.isNull());
+    QVERIFY(inCode != draw("1", "1", "x = x"));
+    QCOMPARE(draw("0.8*r", "0.5*g2 + 0.5*a", "x = x"), inCode);
 }
 
 // A layer's number past what the engine draws is told by check, and draws
@@ -1259,6 +1830,54 @@ void TranceTests::lightThatPilesUpKeepsItsHue()
     QVERIFY2(seen.red() >= 240 && std::abs(seen.green() - seen.red() / 2) <= 12 &&
                  std::abs(seen.blue() - seen.red() / 4) <= 12,
              qPrintable(seen.name()));
+}
+
+// Bars are worked out many at a time, and each still has its own place, height
+// and color, whichever lot it falls into.
+void TranceTests::barsKeepTheirOwnValues()
+{
+    QSurfaceFormat format;
+    format.setVersion(3, 3);
+    format.setProfile(QSurfaceFormat::CoreProfile);
+    QOpenGLContext context;
+    context.setFormat(format);
+    QOffscreenSurface surface;
+    if (!context.create())
+        QSKIP("No OpenGL context here");
+    surface.setFormat(context.format());
+    surface.create();
+    if (!context.makeCurrent(&surface))
+        QSKIP("No OpenGL context here");
+    AudioFrame sound;
+    for (int k = 0; k < AudioFrame::SpectrumSize; ++k)
+        sound.spectrum[k] = float(k % 100) / 100;
+    // More than are worked out at once, so that they go on into the next lot.
+    const auto bars = [&](const QString &color, const QString &code) {
+        const CompiledPreset preset = presets::compile(fixture(
+            QString("{ 'name': 'Own', 'frame': 'sum = 0', 'feedback': { 'decay': 0 }, 'layers': ["
+                    "{ 'type': 'bars', 'count': 100, 'color': '%1', 'point': '%2' } ] }")
+                .arg(color, code).toUtf8().constData()));
+        QOpenGLFramebufferObject target(256, 144);
+        Engine engine;
+        engine.setPreset(preset, 0);
+        for (int frame = 0; frame < 2; ++frame)
+            engine.render(sound, 1.0 / 60, target.handle(), 256, 144);
+        return preset.ok() ? target.toImage() : QImage();
+    };
+    const QString shorter = "v = 0.2 + 0.5*v";
+    // The color goes by the height the bar was given, whatever its code makes of that.
+    const QImage wanted = bars("hsv(v, 1, 1)", shorter);
+    QVERIFY(!wanted.isNull());
+    QCOMPARE(bars("hsv(v2, 1, 1)", shorter), wanted);
+    QVERIFY(bars("hsv(0.2 + 0.5*v, 1, 1)", shorter) != wanted);
+    // Its number goes on counting past the first lot.
+    const QImage halves = bars("hsv(0.5*above(t, 63.5/99), 1, 1)", shorter);
+    QCOMPARE(bars("hsv(0.5*above(i, 63.5), 1, 1)", shorter), halves);
+    QVERIFY(bars("hsv(0, 1, 1)", shorter) != halves);
+    // A sum from bar to bar has them worked out one after the other: the same bars.
+    const QString adding = shorter + "\\nsum = sum + 1\\n";
+    QCOMPARE(bars("hsv(0.5*above(t, 63.5/99), 1, 1)", adding + "a = 1 - 0.5*above(sum, 64.5)"),
+             bars("hsv(0.5*above(t, 63.5/99), 1, 1)", shorter + "\\na = 1 - 0.5*above(i, 63.5)"));
 }
 
 // Before blend, a layer said additive, true or false. Such a preset

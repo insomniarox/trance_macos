@@ -1,0 +1,67 @@
+{
+  "name": "Clock Glass",
+  "author": "Trance",
+  "description": "The wet show of the sixties' cellar clubs: colored oils squeezed between two clock glasses on a projector. The bass leans on the upper glass, and the big orange pools flatten, spread and run into each other. The voices swell the second oil, which stains whatever it crosses, and the cymbals blow strings of small clear bubbles through both.",
+  "palette": [
+    "#12063a",
+    "#2b2bd6",
+    "#ff3d6e",
+    "#ff9a1f",
+    "#fff3c4",
+    "#00d6a8"
+  ],
+  "init": "e0 = 0.6\ne1 = 0.6\ne2 = 0.6\ne3 = 0.6\ne4 = 0.6\ne5 = 0.6\nph = rand(20)\npress = 0.5",
+  "frame": "kar = palette_r(0)\nkag = palette_g(0)\nkab = palette_b(0)\nkbr = palette_r(1/6)\nkbg = palette_g(1/6)\nkbb = palette_b(1/6)\nkcr = palette_r(2/6)\nkcg = palette_g(2/6)\nkcb = palette_b(2/6)\nkdr = palette_r(3/6)\nkdg = palette_g(3/6)\nkdb = palette_b(3/6)\nker = palette_r(4/6)\nkeg = palette_g(4/6)\nkeb = palette_b(4/6)\nkfr = palette_r(5/6)\nkfg = palette_g(5/6)\nkfb = palette_b(5/6)\nidle = idle + (below(vol_att, 0.05) - idle)*min(1, dt*(vol_att < 0.05 ? 1.2 : 8))\nh0 = min(sub, 2) + idle*(0.45 + 0.45*sin(time*0.9))\nh1 = min(low, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 1.05))\nh2 = min(lowmid, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 2.1))\nh3 = min(highmid, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 3.15))\nh4 = min(presence, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 4.2))\nh5 = min(air, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 5.25))\ne0 = e0 + (h0 - e0)*min(1, dt*(h0 > e0 ? 34 : 7))\ne1 = e1 + (h1 - e1)*min(1, dt*(h1 > e1 ? 34 : 7))\ne2 = e2 + (h2 - e2)*min(1, dt*(h2 > e2 ? 34 : 7))\ne3 = e3 + (h3 - e3)*min(1, dt*(h3 > e3 ? 34 : 7))\ne4 = e4 + (h4 - e4)*min(1, dt*(h4 > e4 ? 34 : 7))\ne5 = e5 + (h5 - e5)*min(1, dt*(h5 > e5 ? 34 : 7))\nlow1 = max(e0, e1)\npress = press + (low1 - press)*min(1, dt*24)\npush = 0.92 + 0.12*press\nvoice = voice + (max(e2, e3) - voice)*min(1, dt*20)\nhiss = max(e4, e5)\nph = ph + dt*(0.1 + 0.16*min(vol_att, 2))\nrise = rise + dt*(0.05 + 0.1*hiss)",
+  "feedback": {
+    "decay": 0,
+    "edge": "black"
+  },
+  "layers": [
+    {
+      "type": "shape",
+      "sides": 32,
+      "instances": 17,
+      "x": "push*aspect*1.15*(2*fract(n*0.618 + 0.1) - 1) + 0.16*sin(ph*0.7 + n*1.7)",
+      "y": "push*1.1*(2*fract(n*0.755 + 0.35) - 1) + 0.16*cos(ph*0.6 + n*2.3)",
+      "radius": "(0.2 + 0.24*fract(n*0.414))*(0.42 + 0.7*press)",
+      "color": "rgb(1, 0, 0)",
+      "alpha": 0.85,
+      "color2": "rgb(1, 0, 0)",
+      "alpha2": 0,
+      "blend": "add"
+    },
+    {
+      "type": "shape",
+      "sides": 32,
+      "instances": 14,
+      "x": "push*aspect*1.15*(2*fract(n*0.755 + 0.6) - 1) + 0.18*sin(ph*0.8 + n)",
+      "y": "push*1.1*(2*fract(n*0.569 + 0.8) - 1) + 0.18*sin(ph*0.5 + n*1.9)",
+      "radius": "(0.17 + 0.2*fract(n*0.732))*(0.38 + 0.75*voice)",
+      "color": "rgb(0, 1, 0)",
+      "alpha": 0.85,
+      "color2": "rgb(0, 1, 0)",
+      "alpha2": 0,
+      "blend": "add"
+    },
+    {
+      "type": "shape",
+      "sides": 32,
+      "instances": 110,
+      "x": "aspect*1.05*sin(floor(n/10)*2.17 + 0.9*sin(ph*0.5 + n*0.16 + floor(n/10))) + 0.05*sin(n*4.7 + ph*3)",
+      "y": "1.3*(fract(n*0.1 + 0.05*sin(n*9) + rise*(0.6 + 0.1*floor(n/10))) - 0.5)*1.7",
+      "radius": "(0.02 + 0.055*fract(n*0.377))*(0.25 + 0.75*choose(mod(floor(n/10), 2), e4, e5))",
+      "color": "rgb(0, 0, 1)",
+      "alpha": 1,
+      "color2": "rgb(0, 0, 1)",
+      "alpha2": 0,
+      "blend": "add"
+    }
+  ],
+  "post": {
+    "bloom": 0.3,
+    "bloomThreshold": 0.85,
+    "vignette": 0.35,
+    "grain": 0.03
+  },
+  "shade": "fa = r\nfb = g\nfc = b\nwob = 0.2*(noise(x*2.6 + ph*0.6 + 30, y*2.6 + 20) - 0.5) + 0.07*(noise(x*7 + 60, y*7 - ph + 50) - 0.5)\na1 = 0.3 + wob\nb1 = 0.3 - wob\nA = smoothstep(a1 - 0.012, a1 + 0.012, fa)\nB = smoothstep(b1 - 0.012, b1 + 0.012, fb)\nC = smoothstep(0.24, 0.3, fc)\nrimA = exp(-sqr((fa - a1)/0.03))\nrimB = exp(-sqr((fb - b1)/0.03))\nrimC = exp(-sqr((fc - 0.27)/0.12))*step(0.02, fc)\ninA = exp(-sqr((fa - a1 - 0.1)/0.05))*A\ninB = exp(-sqr((fb - b1 - 0.1)/0.05))*B\nhaze = noise(x*1.1 + 10 - ph*0.4, y*1.1 + 10 + ph*0.2)\nhaze = smoothstep(0.2, 0.8, haze)\nbulb = 1.25 - 0.4*rad\nsilk = 0.88 + 0.24*noise(x*2.2 + fa*4 + ph*0.5 + 30, y*2.2 - fb*4 + 40)\nwr = mix(kbr, 0.55*kcr + 0.25*kbr, haze)*bulb\nwg = mix(kbg, 0.55*kcg + 0.25*kbg, haze)*bulb\nwb = mix(kbb, 0.55*kcb + 0.25*kbb, haze)*bulb\ncore = smoothstep(a1, a1 + 0.6, fa)\nor1 = mix(kcr, kdr, core)\nog1 = mix(kcg, kdg, core)\nob1 = mix(kcb, kdb, core)\ncr1 = mix(wr, or1, A)\ncg1 = mix(wg, og1, A)\ncb1 = mix(wb, ob1, A)\ntr = mix(kfr, ker, smoothstep(b1 + 0.1, b1 + 0.75, fb)*0.6)\ntg = mix(kfg, keg, smoothstep(b1 + 0.1, b1 + 0.75, fb)*0.6)\ntb = mix(kfb, keb, smoothstep(b1 + 0.1, b1 + 0.75, fb)*0.6)\ncr1 = mix(cr1, mix(tr, cr1*(0.35 + 0.9*tr), A), B)\ncg1 = mix(cg1, mix(tg, cg1*(0.35 + 0.9*tg), A), B)\ncb1 = mix(cb1, mix(tb, cb1*(0.35 + 0.9*tb) + 0.25*A, A), B)\nlens = 1 + 1.1*C*smoothstep(0.3, 0.9, fc)\nlit = silk*lens*(1 - 0.8*rimA)*(1 - 0.75*rimB)*(1 - 0.6*rimC)\nhi = 0.4*inA + 0.35*inB\nr = max(cr1*lit, 0.16*kar) + hi*ker*0.8 + 0.1*C*ker\ng = max(cg1*lit, 0.16*kag) + hi*keg*0.8 + 0.1*C*keg\nb = max(cb1*lit, 0.16*kab) + hi*keb*0.8 + 0.1*C*keb"
+}

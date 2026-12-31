@@ -1,0 +1,49 @@
+{
+  "name": "Cut Glass",
+  "author": "Trance",
+  "description": "Splinters of colored glass mirrored into a great rosette that fills the screen. The voices turn the splinters, the highs sharpen their edges and the bass draws them outward. They open wider as the music builds, and at the widest a hard beat snaps them shut and cuts the rosette into a new number of points.",
+  "palette": "hologram",
+  "init": "charge = 0.4\nfolds = 8",
+  "frame": "charge = min(charge + dt*(0.02 + 0.09*min(vol_att, 2)), 1)\ngo = above(beat, 0.8)*above(charge, 0.999)\ncharge = go > 0.5 ? 0 : charge\nhit = go > 0.5 ? 1 : hit*exp(-dt*2.4)\nfolds = go > 0.5 ? (folds < 11 ? folds + 2 : 6) : folds\ndrift = drift + dt*(0.4 + 0.6*min(lowmid_att, 2))\nturn = turn + dt*(0.08 + 0.14*min(highmid_att, 2))\nhue = drift*0.08\nopen = open + (0.75 + 0.45*charge - open)*min(1, dt*(3 + 9*hit))",
+  "feedback": {
+    "zoom": "1.004 + 0.006*min(low_att, 2)",
+    "rot": "0.0025*sin(time*0.24)",
+    "edge": "mirror",
+    "decay": 0.85,
+    "blur": 0.08,
+    "darkenCenter": true
+  },
+  "background": {
+    "style": "rays",
+    "intensity": "0.18 + 0.1*min(sub_att, 2)",
+    "tint": "hue",
+    "spread": 0.5,
+    "speed": 0.4
+  },
+  "layers": [
+    {
+      "type": "shape",
+      "sides": 3,
+      "instances": 56,
+      "blend": "max",
+      "color": "palette(t*1.4 + hue)",
+      "alpha": "0.5 + 0.3*v",
+      "color2": "palette(t*1.4 + 0.25 + hue)",
+      "alpha2": 0.14,
+      "border": "palette(t + 0.5 + hue)",
+      "borderAlpha": "0.55 + 0.25*min(presence_att, 2)",
+      "borderWidth": "1.6 + 1.4*min(highmid_att, 2)",
+      "code": "far = 0.08 + 1.55*t\nturned = 0.22 + 0.28*sin(drift + n*0.42)\nx = far*cos(turned)\ny = far*sin(turned)\nradius = (0.14 + 0.16*abs(sin(drift*0.9 + n*0.55)) + 0.1*v)*open\nangle = drift*0.7 + n*0.38"
+    }
+  ],
+  "post": {
+    "kaleido": "folds",
+    "kaleidoAngle": "turn",
+    "relief": "0.5 + 0.2*min(presence_att, 2)",
+    "reliefAngle": "drift*0.4",
+    "bloom": "0.5 + 0.25*hit",
+    "bloomThreshold": 0.56,
+    "brightness": 1.25,
+    "vignette": 0.36
+  }
+}

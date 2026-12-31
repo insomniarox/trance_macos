@@ -49,7 +49,11 @@ void Brush::mitre(const Point &before, const Point &here, const Point &after, fl
     out[1] = tx * reach;
 }
 
+// Between two points that show nothing there is nothing to see, as where code
+// lifts the pen from one part of a line to the next.
 void Brush::segment(const Point &a, const Point &b, const float aOffset[2], const float bOffset[2]) {
+    if (a.a <= 0 && b.a <= 0)
+        return;
     const float aox = aOffset[0], aoy = aOffset[1], box = bOffset[0], boy = bOffset[1];
     vertex(a.x + aox, a.y + aoy, &a.r, 1, 0);
     vertex(a.x - aox, a.y - aoy, &a.r, -1, 0);
@@ -60,7 +64,7 @@ void Brush::segment(const Point &a, const Point &b, const float aOffset[2], cons
 }
 
 void Brush::dot(const Point &p, float halfSize) {
-    if (halfSize <= 0)
+    if (halfSize <= 0 || p.a <= 0)
         return;
     halfSize = lineHalf(halfSize);
     const float corners[6][2] = {{-1, -1}, {1, -1}, {1, 1}, {-1, -1}, {1, 1}, {-1, 1}};
@@ -90,7 +94,7 @@ void Brush::drawSheetLines(const std::vector<SheetPoint> &grid, int rows, int ac
     if (style == "dots") {
         for (const SheetPoint &p : grid)
             if (view.shows(p))
-                dot(view.project(p), halfWidth * 1.5f * std::min(4.f, view.distance / (view.distance + p.z)));
+                dot(view.project(p), view.dotHalf(halfWidth, p.z));
     }
     if (style == "mesh" || style == "lines")
         for (int row = 0; row <= rows; ++row)
@@ -224,8 +228,11 @@ void Brush::drawSolidSheet(const std::vector<SheetPoint> &grid, int rows, int ac
             const float paint[4] = {on.r * lit, on.g * lit, on.b * lit, std::min(1.f, grid[size_t(corners[k])].a * 6)};
             vertex(on.x, on.y, paint, 0, 0);
         };
-        put(0); put(2); put(1);
-        put(2); put(3); put(1);
+        // The seams between separate things on one sheet show nothing.
+        if (std::max({grid[size_t(far)].a, grid[size_t(far + 1)].a, grid[size_t(near)].a, grid[size_t(near + 1)].a}) > 0) {
+            put(0); put(2); put(1);
+            put(2); put(3); put(1);
+        }
         drawCellEdges(sheet, n, r, c);
     }
     // What no cell in sight borders goes on last.
@@ -334,10 +341,10 @@ void Brush::meshEdge(const SheetPoint &a, const SheetPoint &b, const SheetView &
     polyline(m_points, false, half);
 }
 
-// One corner as a dot, larger near the camera, as a wireframe's are.
+// One corner as a dot, as a wireframe's are.
 void Brush::meshDot(const SheetPoint &p, const SheetView &view, float halfWidth) {
     if (view.shows(p))
-        dot(view.project(p), halfWidth * 1.5f * std::min(4.f, view.distance / (view.distance + p.z)));
+        dot(view.project(p), view.dotHalf(halfWidth, p.z));
 }
 
 // See-through: every edge, or every corner.
@@ -433,7 +440,10 @@ void Brush::drawSolidMesh(const mesh::Geometry &shape, const std::vector<SheetPo
             const float paint[4] = {on.r * lit, on.g * lit, on.b * lit, std::min(1.f, corner(k).a * 6)};
             vertex(on.x, on.y, paint, 0, 0);
         };
-        for (int k = start + 1; k + 1 < end; ++k) {
+        bool shows = false;
+        for (int k = start; k < end; ++k)
+            shows = shows || corner(k).a > 0;
+        for (int k = start + 1; shows && k + 1 < end; ++k) {
             put(start);
             put(k);
             put(k + 1);

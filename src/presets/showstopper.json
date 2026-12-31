@@ -1,0 +1,38 @@
+{
+  "name": "Showstopper",
+  "author": "Trance",
+  "description": "The whole screen is a stage costume of sequins, hot on one side and icy chrome on the other. Stars, chevrons, spirals and diamonds run through the cloth, and every kick throws them a step further, turning the sequins in their way. The voices make the cloth shine, the cymbals set off glints, and the sequins tremble more as the music builds, until a hard beat sends a wave out from the middle that turns the lot to a new figure.",
+  "palette": [
+    "#ff1493",
+    "#8a1bff",
+    "#ffb52e",
+    "#00e5ff",
+    "#e9f2ff"
+  ],
+  "init": "now = int(rand(4))\ncharge = 0.3\nshock = 9",
+  "frame": "car = palette_r(0)\ncag = palette_g(0)\ncab = palette_b(0)\ncbr = palette_r(1/5)\ncbg = palette_g(1/5)\ncbb = palette_b(1/5)\nccr = palette_r(2/5)\nccg = palette_g(2/5)\nccb = palette_b(2/5)\ncdr = palette_r(3/5)\ncdg = palette_g(3/5)\ncdb = palette_b(3/5)\ncer = palette_r(4/5)\nceg = palette_g(4/5)\nceb = palette_b(4/5)\ncharge = min(charge + dt*(0.02 + 0.09*min(vol_att, 2)), 1)\ngo = above(beat, 0.8)*above(charge, 0.999)\ncharge = go > 0.5 ? 0 : charge\nwas = go > 0.5 ? now : was\nnow = go > 0.5 ? mod(now + 1, 4) : now\nshock = go > 0.5 ? 0 : min(shock + dt*3.4, 9)\nflash = go > 0.5 ? 1 : flash*exp(-dt*3)\nkick = max(kick*exp(-dt*6), beat*beat)\nturn = turn + dt*(0.05 + 0.15*min(mid_att, 2))\nthump = thump + (min(low, 2) - thump)*min(1, dt*(min(low, 2) > thump ? 45 : 9))\nmarch = mod(march + dt*(0.25 + 5*max(thump - 0.75, 0))*(0.7 + 0.6*charge), tau)\nlamp = mod(lamp + dt*(0.4 + 0.8*min(highmid_att, 2)), 20*pi)\nsnap = snap + (min(presence, 2) - snap)*min(1, dt*(min(presence, 2) > snap ? 45 : 10))\nglint = glint + (min(air, 2) - glint)*min(1, dt*(min(air, 2) > glint ? 45 : 10))\nsing = sing + (min(highmid, 2) - sing)*min(1, dt*(min(highmid, 2) > sing ? 40 : 7))\nshiver = 0.1 + (0.25 + 1.1*charge*charge)*snap",
+  "feedback": {
+    "decay": 0.8,
+    "edge": "black"
+  },
+  "layers": [
+    {
+      "type": "particles",
+      "emit": "screen",
+      "count": 260,
+      "rate": "30 + 90*min(air_att, 2) + 900*flash",
+      "speed": "0.03 + 0.8*flash",
+      "life": 0.5,
+      "size": "3 + 4*flash",
+      "color": "palette(0.8)",
+      "alpha": 1,
+      "blend": "add"
+    }
+  ],
+  "post": {
+    "bloom": "0.45 + 0.4*flash",
+    "bloomThreshold": 0.62,
+    "vignette": 0.35
+  },
+  "shade": "gy = floor(y*13.8)\nshift = 0.5*mod(gy + 40, 2)\ngx = floor(x*12 + shift)\nfx = fract(x*12 + shift) - 0.5\nfy = fract(y*13.8) - 0.5\ncx = (gx + 0.5 - shift)/12\ncy = (gy + 0.5)/13.8\nfar = length(cx, cy)\nan = atan2(cy, cx)\npast = below(far, shock)\nph = past > 0.5 ? choose(now, 4.6*far*mix(2, 1, abs(2*fract(5*(an + 0.3*turn)/tau) - 1)), 5.4*(cy + 0.75*abs(2*fract(cx*0.56 + 0.25) - 1)), 4.2*far - 3*an, 5.2*(abs(cx)*0.8 + abs(cy))) : choose(was, 4.6*far*mix(2, 1, abs(2*fract(5*(an + 0.3*turn)/tau) - 1)), 5.4*(cy + 0.75*abs(2*fract(cx*0.56 + 0.25) - 1)), 4.2*far - 3*an, 5.2*(abs(cx)*0.8 + abs(cy)))\nown = noise(gx*2.7 + 50, gy*3.9 + 50)\nlean = clamp(3.2*sin(ph - march) + 0.9*kick*sin(far*9 - 6*kick), -1, 1) + shiver*(noise(gx*1.7 + time*7, gy*2.3) - 0.5)\nwave1 = exp(-60*sqr(far - shock))\nlean = lean*(1 - wave1) + wave1*sin(far*20)*0.6\nc = sin(clamp(lean, -1, 1)*1.571)\nwide = max(abs(c), 0.1)\ne = length(fx/wide, fy)\ndisc = smoothstep(0.5, 0.45, e)*smoothstep(0.03, 0.06, length(fx/wide, fy - 0.3))\nshine = 0.5 + 0.5*cos(2*atan2(fy, fx/wide) - lamp*1.3 - 3*lean - 4*own)\nshine = pow(shine, 3)\ngleam = above(noise(gx*3.3 + 9, gy*1.9 + time*2.5), 0.8 - 0.12*glint)*glint\nlit = (0.62 + 0.95*shine)*(0.85 + 0.3*own)*(0.62 + 0.24*sing + 0.3*kick)*(0.5 + 0.5*wide)*(1.1 - 1.1*e*e)\ntone = smoothstep(-0.8, 0.8, sin(cy*1.7 + cx*0.8 + turn*2))\nhot = above(c, 0)\nrr = hot > 0.5 ? mix(car, cbr, tone) : mix(cdr, cer, 0.25 + 0.75*shine)\ngg = hot > 0.5 ? mix(cag, cbg, tone) : mix(cdg, ceg, 0.25 + 0.75*shine)\nbb = hot > 0.5 ? mix(cab, cbb, tone) : mix(cdb, ceb, 0.25 + 0.75*shine)\nadd1 = 0.3*hot*shine*shine + 0.8*gleam*shine\nhem = 0.9*wave1\nr = r + disc*(lit*rr + add1*ccr + hem*ccr) + 0.05*car\ng = g + disc*(lit*gg + add1*ccg + hem*ccg) + 0.05*cag\nb = b + disc*(lit*bb + add1*ccb + hem*ccb) + 0.05*cab"
+}

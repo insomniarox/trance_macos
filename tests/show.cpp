@@ -595,6 +595,8 @@ void TranceTests::partsUseEachOtherOneWay()
     const QHash<QString, QStringList> mayNot{
         {"brush", {"engine.h", "preset.h", "audio.h"}},
         {"shadertext", {"engine.h"}},
+        {"cover", {"engine.h", "preset.h", "brush.h"}},
+        {"sparks", {"engine.h", "preset.h", "audio.h"}},
         {"settings", {"catalog.h", "editor.h", "show.h", "app.h"}},
         {"library", {"catalog.h", "editor.h", "show.h", "app.h"}},
         {"rotation", {"catalog.h", "editor.h", "show.h", "app.h"}},
@@ -628,8 +630,8 @@ void TranceTests::partsUseEachOtherOneWay()
 // new one is a decision, not a detail.
 void TranceTests::engineKnowsNothingOfTheWindow()
 {
-    const QStringList engine{"audio", "brush", "engine", "expr", "mesh",
-                             "preset", "presetdocs", "shadertext", "wake"};
+    const QStringList engine{"audio", "brush", "cover", "engine", "expr", "mesh", "morph",
+                             "preset", "presetdocs", "shadertext", "sparks", "wake"};
     const QStringList qt{"QByteArray", "QColor", "QHash", "QImage", "QJsonArray", "QJsonObject",
                          "QList", "QOpenGLContext", "QOpenGLExtraFunctions", "QRandomGenerator",
                          "QRegularExpression", "QSet", "QString", "QStringList", "QVariant",

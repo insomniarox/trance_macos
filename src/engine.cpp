@@ -3,6 +3,7 @@
 #include <QOpenGLContext>
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace {
 
@@ -153,22 +154,6 @@ struct FormSize {
     float width, depth, radius;
 };
 
-// A wireframe's or a mesh's turn: about the upright axis (yaw), tipped
-// toward the viewer (pitch), then rolled.
-struct Turn {
-    float cy, sy, cp, sp, cr, sr;
-    Turn(float yaw, float pitch, float roll)
-        : cy(std::cos(yaw)), sy(std::sin(yaw)), cp(std::cos(pitch)), sp(std::sin(pitch)), cr(std::cos(roll)),
-          sr(std::sin(roll)) {}
-    void apply(const float p[3], float out[3]) const {
-        const float x1 = p[0] * cy + p[2] * sy, z1 = p[2] * cy - p[0] * sy;
-        const float y2 = p[1] * cp + z1 * sp, z2 = z1 * cp - p[1] * sp;
-        out[0] = x1 * cr - y2 * sr;
-        out[1] = x1 * sr + y2 * cr;
-        out[2] = z2;
-    }
-};
-
 // Where a form puts the point in this column `age` of the way back in time,
 // standing `h` high.
 void place(int form, const Column &c, const FormSize &size, float age, float h, float out[3]) {
@@ -294,6 +279,13 @@ QString Engine::changePattern() const {
     return m_old ? styles.value(m_pattern + 1) : QString();
 }
 
+std::pair<int, int> Engine::pairedLayers() const {
+    if (!m_old)
+        return {0, 0};
+    const std::vector<int> &partner = m_morph.partner;
+    return {int(std::count_if(partner.begin(), partner.end(), [](int old) { return old >= 0; })), int(partner.size())};
+}
+
 QVariantMap Engine::liveSettings() const {
     if (!m_scene)
         return {};
@@ -363,13 +355,6 @@ int Engine::particleCount() const {
     for (const auto &visitor : m_visitors)
         add(visitor.get());
     return int(count);
-}
-
-float Engine::random() {
-    m_random ^= m_random << 13;
-    m_random ^= m_random >> 17;
-    m_random ^= m_random << 5;
-    return float(m_random & 0xFFFFFF) / float(0x1000000);
 }
 
 // --------------------------------------------------------------- GL plumbing
@@ -556,12 +541,22 @@ std::unique_ptr<Engine::Scene> Engine::makeScene(const CompiledPreset &preset, b
         scene->s.band[band] = slot(bandInfo(band).name);
         scene->s.bandAtt[band] = slot(QString(bandInfo(band).name) + "_att");
     }
-    scene->pixelReadsAngle = scene->p.pixel.reads(scene->s.ang);
+    scene->flowNames = {scene->s.x, scene->s.y, scene->s.rad, scene->s.ang};
+    for (int name = 0; name < vars.size(); ++name)
+        if (scene->p.pixel.assigns(name) && !std::count(scene->flowNames.begin(), scene->flowNames.end(), name))
+            scene->flowNames.push_back(name);
     // The lists below point into these tables, which this scene now owns
     // alone and never changes again.
     scene->p.feedback.numbers.detach();
     scene->p.post.numbers.detach();
     scene->p.background.numbers.detach();
+    // The layers' too: a program keeps how its points are worked out
+    // together, and another window drawing this preset on a thread of its own
+    // was handed the same ones.
+    for (Block &layer : scene->p.layers) {
+        layer.colors.detach();
+        layer.code.detach();
+    }
     const auto collect = [&](const Block &block, const QString &prefix,
                              std::vector<std::pair<int, const expr::Program *>> &into) {
         for (auto it = block.numbers.constBegin(); it != block.numbers.constEnd(); ++it) {
@@ -680,7 +675,10 @@ void Engine::adopt(std::unique_ptr<Scene> scene, double blendSeconds, const QStr
 
     if (m_scene && blendSeconds > 0) {
         // A change that is cut short loses its older half: the preset that
-        // was arriving becomes the one that is leaving.
+        // was arriving becomes the one that is leaving. It has all the sparks
+        // by then, or those yet to go over would be lost.
+        if (m_old)
+            handOverSparks(1);
         retireScene(m_old);
         m_old = std::move(m_scene);
         m_blend = 0;
@@ -689,14 +687,15 @@ void Engine::adopt(std::unique_ptr<Scene> scene, double blendSeconds, const QStr
         if (m_transitionStyle >= 1 && m_transitionStyle <= patterns) {
             m_pattern = m_transitionStyle - 1;
         } else {
-            m_pattern = int(random() * float(patterns)) % patterns;
+            m_pattern = int(m_dice.roll() * float(patterns)) % patterns;
             if (m_pattern == m_lastPattern)
                 m_pattern = (m_pattern + 1) % patterns;
         }
         m_lastPattern = m_pattern;
         m_rippling = changePattern() == "ripples";
-        m_patternSeed = random();
+        m_patternSeed = m_dice.roll();
         m_freshChange = true;
+        m_mix = 0;
     } else if (m_scene && m_scene->p.sameDocument(scene->p)) {
         // The same preset with a setting changed, as the editor sends on
         // every keystroke. It carries on: its particles, its terrain, the
@@ -729,6 +728,8 @@ void Engine::adopt(std::unique_ptr<Scene> scene, double blendSeconds, const QStr
     }
     if (!m_scene)
         m_scene = std::move(scene);
+    if (m_old && m_freshChange)
+        beginMorph();
 }
 
 // Resolves everything that depends on the desktop theme: the palette lookup
@@ -798,25 +799,21 @@ void Engine::uploadPalette(Scene &scene) {
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 256, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
 }
 
+const Engine::Scene *Engine::colorsOf(const Scene *scene) const {
+    return scene && (scene->paletteTexture || !m_scene) ? scene : m_scene.get();
+}
+
 void Engine::drawFor(Scene *scene, float alpha) {
     m_on.scene = scene;
-    m_on.colors = scene && (scene->paletteTexture || !m_scene) ? scene : m_scene.get();
+    m_on.colors = colorsOf(scene);
+    expr::usePalette(m_on.colors ? m_on.colors->lut : nullptr);
     m_brush.alpha = alpha;
 }
 
 Engine::Scene &Engine::flowing() { return m_on.scene->warp || !m_scene ? *m_on.scene : *m_scene; }
 
 void Engine::sampleAt(double t, float out[3]) const {
-    if (!m_on.colors) {
-        out[0] = out[1] = out[2] = 1;
-        return;
-    }
-    const double position = (t - std::floor(t)) * 256.0;
-    const int index = int(position) & 255;
-    const float f = float(position - int(position));
-    const float *a = m_on.colors->lut[index], *b = m_on.colors->lut[(index + 1) & 255];
-    for (int c = 0; c < 3; ++c)
-        out[c] = a[c] + (b[c] - a[c]) * f;
+    expr::colorAt(m_on.colors ? m_on.colors->lut : nullptr, t, out);
 }
 
 // How many numbers a color is worked out from.
@@ -868,10 +865,10 @@ void Engine::beginPoints(PointRun &run, const std::vector<PointRun::Lane> &given
     run.together = !code || run.codePlan;
     const expr::Program *const programs[3] = {&color->a, &color->b, &color->c};
     for (int k = 0; k < partsOf(*color) && run.together; ++k) {
-        // A color that sets a name, or reads what the code sets or the point's
-        // own place or color, has to come between one point's code and the
-        // next's.
-        bool late = programs[k]->firstAssigned() >= 0 || (code && code->feeds(*programs[k]));
+        // A color that sets a name, or reads what the code left at the point
+        // before, has to come between one point's code and the next's. What
+        // is given to each point afresh is not left by the one before.
+        bool late = programs[k]->firstAssigned() >= 0 || (code && code->feeds(*programs[k], run.given));
         for (size_t n = run.given.size(); n < run.names.size(); ++n)
             late = late || programs[k]->reads(run.names[n]);
         run.colorPlans[k] = late ? nullptr : programs[k]->together(run.given);
@@ -887,6 +884,9 @@ void Engine::workOut(PointRun &run, int count) {
             run.lanes[PointRun::R + c][k] = double(rgb[c]);
     };
     if (run.together) {
+        // Before the color is written: it may be read from r, g and b.
+        for (size_t n = 0; n < run.given.size(); ++n)
+            V[size_t(run.given[n])] = run.at[n][count - 1];
         double parts[3][PointRun::Most];
         for (int k = 0; k < partsOf(*run.color); ++k)
             run.colorPlans[k]->run(V, run.at.data(), count, parts[k]);
@@ -898,9 +898,6 @@ void Engine::workOut(PointRun &run, int count) {
         }
         if (run.codePlan)
             run.codePlan->run(V, run.at.data(), count, nullptr);
-        else
-            for (size_t n = 0; n < run.given.size(); ++n)
-                V[size_t(run.given[n])] = run.at[n][count - 1];
         return;
     }
     // One after the other: a point needs what the one before it left.
@@ -943,6 +940,7 @@ void Engine::updateScene(Scene &scene, double progress) {
                 scene.lut[i][c] = scene.lutFrom[i][c] + (scene.lutTo[i][c] - scene.lutFrom[i][c]) * f;
         uploadPalette(scene);
     }
+    expr::usePalette(colorsOf(&scene)->lut);
 
     // Shaders get the clocks in single precision, whose steps grow with the
     // value: 3.9 ms below 2^16 seconds, 7.8 ms above, where motion driven by
@@ -1002,6 +1000,11 @@ void Engine::updateScene(Scene &scene, double progress) {
     scene.warpValues = V;
     scene.waveSpots.clear();
     scene.barSpots.clear();
+    scene.shapeSpots.clear();
+    scene.cover.clear();
+    scene.covers = std::any_of(scene.p.layers.begin(), scene.p.layers.end(), [&V](const Block &layer) {
+        return layer.type == "particles" && layer.num("depth", V) > 0;
+    });
 }
 
 // Visitors come and go by chance: once a second the dice are rolled, with
@@ -1022,13 +1025,13 @@ void Engine::manageVisitors() {
         m_visitorCheck = std::fmod(m_visitorCheck, 1.0);
         const double here = double(m_visitors.size());
         const double chance = 0.07 * m_visitorRate / std::pow(here + 1, 1.66);
-        if (!m_visitorPool.isEmpty() && m_visitors.size() < 3 && double(random()) < chance) {
-            int index = int(random() * float(m_visitorPool.size())) % int(m_visitorPool.size());
+        if (!m_visitorPool.isEmpty() && m_visitors.size() < 3 && double(m_dice.roll()) < chance) {
+            int index = int(m_dice.roll() * float(m_visitorPool.size())) % int(m_visitorPool.size());
             if (index == m_lastVisitor && m_visitorPool.size() > 1)
                 index = (index + 1) % int(m_visitorPool.size());
             m_lastVisitor = index;
             if (auto visitor = makeScene(m_visitorPool.at(index), false, nullptr)) {
-                visitor->life = 9 + 14 * double(random());
+                visitor->life = 9 + 14 * double(m_dice.roll());
                 m_visitors.push_back(std::move(visitor));
             }
         }
@@ -1048,6 +1051,11 @@ void Engine::render(const AudioFrame &audio, double dt, unsigned targetFbo, int 
     m_lastVertices = m_frameVertices;
     m_frameVertices = 0;
     m_audio = audio;
+    // A late frame is not a slower screen. Taken at its length the trails fade
+    // in one go and what is drawn is laid down as heavily to make up for it, a
+    // flash. So what they go by follows the frames' length a quarter at a time.
+    m_pace = clampTo(dt, m_pace * 0.8, m_pace * 1.25);
+    m_trailDt = std::min(dt, m_pace);
     m_dt = dt;
     m_time += dt;
     m_fps += (1.0 / dt - m_fps) * 0.05;
@@ -1094,6 +1102,7 @@ void Engine::render(const AudioFrame &audio, double dt, unsigned targetFbo, int 
     // 4. To the screen.
     present(targetFbo, width, height, mix);
 
+    expr::usePalette(nullptr); // the scene it belongs to may go before the next frame
     glBindVertexArray(0);
     glUseProgram(0);
     glActiveTexture(GL_TEXTURE0);
@@ -1239,10 +1248,10 @@ void Engine::warpPicture(const Target &previous, const Target &current, float mi
     // bent would cost several times as much (see Wake::advance). It takes no
     // chances of its own, or the particles would fly otherwise.
     if (wake) {
-        const auto chance = m_random;
+        const Dice chance = m_dice;
         const Target before = {m_wake.before(), 0, m_wake.width(), Wake::Lines};
         warpScene(*m_scene, previous, before, m_old ? mix : 1, m_old ? m_other.texture : 0);
-        m_random = chance;
+        m_dice = chance;
     }
     if (m_old)
         m_freshChange = false;
@@ -1274,38 +1283,48 @@ void Engine::drawLayerPass(const Target &previous, const Target &current, float 
     // settles where it does at 60. The brighter of two settles at the layer's
     // own color at any rate. At 60 frames a second g is 1.
     {
-        const double k = m_dt * 60.0;
-        const int slot = m_scene->p.vars.find("decay");
-        const double decay = slot >= 0 ? clampTo(m_scene->p.vars.values[size_t(slot)], 0.0, 1.0) : 0.96;
-        m_rateGain = float(decay < 0.9999 ? (1 - std::pow(decay, k)) / (1 - decay) : k);
-        const double kept = std::min(decay, 0.9999);
-        glUniform2f(m_primKeep, float(kept), float(std::pow(kept, k)));
+        const double k = m_trailDt * 60.0;
+        const auto decayOf = [](const Scene &scene) {
+            const int slot = scene.p.vars.find("decay");
+            return slot >= 0 ? clampTo(scene.p.vars.values[size_t(slot)], 0.0, 0.9999) : 0.96;
+        };
+        // What the picture keeps in a 60th of a second, and in this frame.
+        // Through a change each preset fades it its own way first and the two
+        // are mixed after, so what they keep is mixed as well.
+        double kept = decayOf(*m_scene), now = std::pow(kept, k);
+        if (m_old) {
+            const double was = decayOf(*m_old);
+            kept = was + (kept - was) * mix;
+            now = std::pow(was, k) + (now - std::pow(was, k)) * mix;
+        }
+        m_rateGain = float((1 - now) / (1 - kept));
+        glUniform2f(m_primKeep, float(kept), float(now));
     }
-    m_stash.clear();
-    m_stashUsed = 0;
+    m_step = m_mix < 1 ? (mix - m_mix) / (1 - m_mix) : 1;
     m_mix = mix;
+    m_morph.from.clear();
+    m_morph.into.clear();
+    std::fill(m_morph.used.begin(), m_morph.used.end(), 0);
+    for (auto &lines : m_morph.lent)
+        lines.clear();
     if (m_old) {
-        // The old preset's waves are held back: each is drawn once, as a
-        // blend of itself and the wave replacing it.
-        drawLayers(*m_old, 1 - mix, true, false);
+        handOverSparks(m_step);
+        if (m_morph.covered.empty())
+            findCovered();
+        drawLayers(*m_old, 1 - mix, Side::Leaving);
     }
     drawFor(m_scene.get(), m_old ? mix : 1);
     // From the table, as frame code may have set it, like every other
     // motion setting.
     if (m_scene->p.vars.values[size_t(m_scene->s.darkenCenter)] != 0)
         darkenCenter();
-    drawLayers(*m_scene, m_old ? mix : 1, false, bool(m_old));
-    // Old waves the new preset has no wave for fade out as they were.
-    if (m_stashUsed < m_stash.size())
-        drawFor(m_old.get(), 1 - mix);
-    for (size_t i = m_stashUsed; i < m_stash.size(); ++i) {
-        emitWave(m_stash[i]);
-        flush(m_stash[i].blend);
-    }
+    drawLayers(*m_scene, m_old ? mix : 1, m_old ? Side::Arriving : Side::Alone);
+    if (m_old && m_morph.gathering)
+        drawGathering();
     for (auto &visitor : m_visitors) {
         const double age = visitor->age, left = visitor->life - age;
         const float in = clampTo(float(age / 1.5), 0.f, 1.f), out = clampTo(float(left / 2.0), 0.f, 1.f);
-        drawLayers(*visitor, in * in * (3 - 2 * in) * out * out * (3 - 2 * out), false, false);
+        drawLayers(*visitor, in * in * (3 - 2 * in) * out * out * (3 - 2 * out), Side::Alone);
     }
     drawFor(m_scene.get(), 1);
     drawText();
@@ -1405,6 +1424,9 @@ void Engine::warpScene(Scene &scene, const Target &from, const Target &to, float
         glUniform1i(glGetUniformLocation(scene.warp, "u_soft"), 2);
         glUniform2f(glGetUniformLocation(scene.warp, "u_softTexel"), 1.f / m_soft[0].width, 1.f / m_soft[0].height);
     }
+    glActiveTexture(GL_TEXTURE3);
+    glBindTexture(GL_TEXTURE_2D, scene.paletteTexture);
+    glUniform1i(glGetUniformLocation(scene.warp, "u_palette"), 3);
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, other ? other : from.texture);
     glActiveTexture(GL_TEXTURE0);
@@ -1417,9 +1439,9 @@ void Engine::warpScene(Scene &scene, const Target &from, const Target &to, float
     glUniform1i(glGetUniformLocation(scene.warp, "u_prev"), 0);
     glUniform1i(glGetUniformLocation(scene.warp, "u_other"), 1);
     glUniform1f(glGetUniformLocation(scene.warp, "u_aspect"), m_aspect);
-    glUniform1f(glGetUniformLocation(scene.warp, "u_k"), float(m_dt * 60.0));
+    glUniform1f(glGetUniformLocation(scene.warp, "u_k"), float(m_trailDt * 60.0));
     glUniform1f(glGetUniformLocation(scene.warp, "u_warpTime"), float(scene.warpTime));
-    glUniform1f(glGetUniformLocation(scene.warp, "u_seed"), random());
+    glUniform1f(glGetUniformLocation(scene.warp, "u_seed"), m_dice.roll());
     glUniform2f(glGetUniformLocation(scene.warp, "u_texel"), 1.f / m_width, 1.f / m_height);
     glUniform1f(glGetUniformLocation(scene.warp, "u_wide"), m_wide ? 1.f : 0.f);
     glUniform1f(glGetUniformLocation(scene.warp, "u_blend"), blend);
@@ -1451,7 +1473,7 @@ void Engine::compositeScene(Scene &scene, GLuint fbo, int width, int height, flo
     }
     glActiveTexture(GL_TEXTURE0);
     glUniform1f(glGetUniformLocation(scene.composite, "u_aspect"), m_aspect);
-    glUniform1f(glGetUniformLocation(scene.composite, "u_seed"), random());
+    glUniform1f(glGetUniformLocation(scene.composite, "u_seed"), m_dice.roll());
     glUniform1f(glGetUniformLocation(scene.composite, "u_blend"), blend);
     glUniform1f(glGetUniformLocation(scene.composite, "u_pattern"), float(m_pattern));
     glUniform1f(glGetUniformLocation(scene.composite, "u_patternSeed"), m_patternSeed);
@@ -1465,20 +1487,120 @@ void Engine::compositeScene(Scene &scene, GLuint fbo, int width, int height, flo
     glDrawArrays(GL_TRIANGLES, 0, 3);
 }
 
-// Blends two waves into one: the same number of points, each partway from
-// where the old wave has it to where the new one does.
-static void sampleWave(const std::vector<float> &source, int stride, double position, float *out) {
-    const int count = int(source.size()) / stride;
-    position = std::min(std::max(position, 0.0), double(count - 1));
-    const int index = std::min(int(position), count - 2 < 0 ? 0 : count - 2);
-    const float f = count > 1 ? float(position - index) : 0.f;
-    const float *a = &source[size_t(index * stride)];
-    const float *b = &source[size_t(std::min(index + 1, count - 1) * stride)];
-    for (int c = 0; c < stride; ++c)
-        out[c] = a[c] + (b[c] - a[c]) * f;
+// Whether a change of preset can take a layer's lines, by the name pairs are
+// made with; empty if not. Particles are no lines, and are handed over whole.
+QString Engine::lends(Scene &scene, const Block &layer) {
+    if (layer.type == "particles")
+        return {};
+    // With an opacity of 0 a wave is only a place for sparks to be born at: a
+    // change has nothing of it to reshape. Only an opacity that stays 0
+    // counts, so that the pairs hold through a change.
+    const auto opacity = layer.numbers.constFind("alpha");
+    const expr::Program *code = layer.program("point");
+    if (layer.type == "wave" && opacity != layer.numbers.constEnd() && opacity->isConstant() &&
+        layer.num("alpha", scene.p.vars.values) <= 0 && !(code && code->assigns(scene.s.a)))
+        return {};
+    return layer.type;
 }
 
-void Engine::drawLayers(Scene &scene, float alpha, bool stashWaves, bool morphWaves) {
+// Settles which of the new preset's layers is made from which of the old one's.
+void Engine::beginMorph() {
+    const auto names = [](Scene &scene) {
+        QStringList names;
+        for (const Block &layer : scene.p.layers)
+            names << lends(scene, layer);
+        return names;
+    };
+    m_morph = Morphing();
+    m_morph.gathering = changePattern() == "gather";
+    const QStringList from = names(*m_old), into = names(*m_scene);
+    m_morph.partner = m_morph.gathering ? std::vector<int>(size_t(into.size()), -1) : morph::pairUp(from, into);
+    // Sparks go over to sparks, in order.
+    const auto sparks = [](const Scene &scene, qsizetype i) {
+        while (i < scene.p.layers.size() && scene.p.layers.at(i).type != "particles")
+            ++i;
+        return i;
+    };
+    for (qsizetype i = sparks(*m_scene, 0), j = sparks(*m_old, 0); j < from.size();
+         i = sparks(*m_scene, i + 1), j = sparks(*m_old, j + 1)) {
+        LayerState &state = m_old->layers[size_t(j)];
+        for (Spark &p : state.particles)
+            p.turning = true;
+        state.passing = i < into.size();
+        if (state.passing)
+            m_morph.partner[size_t(i)] = int(j);
+    }
+    m_morph.partnerOf.assign(size_t(from.size()), -1);
+    for (size_t i = 0; i < m_morph.partner.size(); ++i)
+        if (m_morph.partner[i] >= 0)
+            m_morph.partnerOf[size_t(m_morph.partner[i])] = int(i);
+    m_morph.lent.resize(size_t(from.size()));
+    m_morph.used.resize(size_t(from.size()));
+    m_morph.plans.resize(size_t(into.size()));
+}
+
+// Which of the old preset's layers have something filled over them. Lines go on
+// over all of the old preset, so theirs would jump in front of that if they took
+// the layer's place at once. Settled in the change's first frame, once the
+// preset's code has run, or a formula that switches a fill would make them jump.
+void Engine::findCovered() {
+    auto &V = m_old->p.vars.values;
+    const QList<Block> &layers = m_old->p.layers;
+    const Slots &s = m_old->s;
+    V[size_t(s.t)] = V[size_t(s.i)] = V[size_t(s.v)] = V[size_t(s.v2)] = 0; // as drawLayers() has them
+    bool filled = false;
+    m_morph.covered.assign(size_t(layers.size()), 0);
+    for (qsizetype i = layers.size() - 1; i >= 0; --i) {
+        const Block &layer = layers.at(i);
+        m_morph.covered[size_t(i)] = filled;
+        const bool sheet = layer.type == "wireframe" || layer.type == "mesh";
+        filled = filled || ((layer.type == "shape" || layer.type == "bars" || (sheet && layer.flag("solid", V))) &&
+                            layer.choice("blend") == "over" && layer.flag("enabled", V));
+    }
+}
+
+// Where a layer is to put its lines this frame: nowhere, unless a change is
+// under way that has a use for them.
+morph::Lines *Engine::lendsTo(Side side, int layer) {
+    m_lendOne = false;
+    m_lendWhole = !m_morph.gathering && !(side == Side::Leaving && m_morph.covered[size_t(layer)]);
+    if (side == Side::Alone || (side == Side::Leaving ? m_old : m_scene)->p.layers.at(layer).type == "particles")
+        return nullptr;
+    if (m_morph.gathering)
+        return side == Side::Leaving ? &m_morph.from : &m_morph.into;
+    const std::vector<int> &partners = side == Side::Leaving ? m_morph.partnerOf : m_morph.partner;
+    const int partner = size_t(layer) < partners.size() ? partners[size_t(layer)] : -1;
+    if (partner < 0)
+        return nullptr;
+    // Bars become a skyline beside what is a line itself, and stay so many
+    // bars beside what comes in pieces.
+    const QList<Block> &others = side == Side::Leaving ? m_scene->p.layers : m_old->p.layers;
+    if (partner < others.size()) {
+        const QString &type = others.at(partner).type;
+        m_lendOne = type == "wave" || type == "wireframe" || type == "terrain";
+    }
+    if (side == Side::Leaving)
+        return &m_morph.lent[size_t(layer)];
+    m_morph.into.clear();
+    // Its partner may be switched off just now, and then it comes as any other.
+    return m_morph.lent[size_t(partner)].count() ? &m_morph.into : nullptr;
+}
+
+// How much of a layer shows as itself. One whose lines a change is using steps
+// aside for them.
+float Engine::shareOf(Side side, int layer, float alpha) const {
+    if (!m_lend)
+        return alpha;
+    const QList<Block> &layers = (side == Side::Leaving ? m_old : m_scene)->p.layers;
+    if (!m_morph.gathering && layers.at(layer).type == "wave")
+        return 0;
+    using morph::Light;
+    const Blend blend = Blend(m_lend->blend);
+    const Light light = blend == Blend::Add ? Light::Adds : blend == Blend::Max ? Light::Brightest : Light::Covers;
+    return side == Side::Leaving ? morph::leaving(m_mix, light) : morph::arriving(m_mix, light);
+}
+
+void Engine::drawLayers(Scene &scene, float alpha, Side side) {
     drawFor(&scene, alpha);
     auto &V = scene.p.vars.values;
     const QList<Block> &layers = scene.p.layers;
@@ -1492,88 +1614,114 @@ void Engine::drawLayers(Scene &scene, float alpha, bool stashWaves, bool morphWa
             continue;
         const QString choice = layer.choice("blend");
         const Blend blend = choice == "add" ? Blend::Add : choice == "max" ? Blend::Max : Blend::Over;
-        LayerState &state = scene.layers[size_t(i)];
-        if (layer.type == "wave") {
-            buildWave(layer, m_wave);
-            m_wave.blend = blend;
-            if (stashWaves) {
-                m_stash.push_back(m_wave);
-                continue;
-            }
-            if (morphWaves && m_stashUsed < m_stash.size()) {
-                const WaveShape &from = m_stash[m_stashUsed++];
-                const float w = m_mix;
-                // A ring and a line meet as two open curves, so the ring
-                // unrolls instead of snapping open halfway.
-                static thread_local std::vector<float> a, b;
-                // Each point's width goes with it, as a seventh value.
-                const auto flatten = [](const WaveShape &shape, bool close, std::vector<float> &into) {
-                    into.clear();
-                    const auto width = [&shape](size_t k) {
-                        return shape.widths.empty() ? shape.halfWidth : shape.widths[k];
-                    };
-                    for (size_t k = 0; k < shape.points.size(); ++k) {
-                        const Point &p = shape.points[k];
-                        into.insert(into.end(), {p.x, p.y, p.r, p.g, p.b, p.a, width(k)});
-                    }
-                    if (close && !shape.points.empty()) {
-                        const Point &p = shape.points.front();
-                        into.insert(into.end(), {p.x, p.y, p.r, p.g, p.b, p.a, width(0)});
-                    }
-                };
-                const bool bothClosed = from.closed && m_wave.closed;
-                flatten(from, from.closed && !bothClosed, a);
-                flatten(m_wave, m_wave.closed && !bothClosed, b);
-                if (a.size() >= 14 && b.size() >= 14) {
-                    const int count = int(std::max(a.size(), b.size()) / 7);
-                    const bool sized = !from.widths.empty() || !m_wave.widths.empty();
-                    m_morph.points.resize(size_t(count));
-                    m_morph.widths.resize(sized ? size_t(count) : 0);
-                    for (int k = 0; k < count; ++k) {
-                        const double t = double(k) / double(count - 1);
-                        float pa[7], pb[7];
-                        sampleWave(a, 7, t * double(a.size() / 7 - 1), pa);
-                        sampleWave(b, 7, t * double(b.size() / 7 - 1), pb);
-                        float p[7];
-                        for (int c = 0; c < 7; ++c)
-                            p[c] = pa[c] + (pb[c] - pa[c]) * w;
-                        m_morph.points[size_t(k)] = Point{p[0], p[1], p[2], p[3], p[4], p[5]};
-                        if (sized)
-                            m_morph.widths[size_t(k)] = p[6];
-                    }
-                    const WaveShape &lead = w < 0.5f ? from : m_wave;
-                    m_morph.closed = bothClosed;
-                    m_morph.dots = lead.dots;
-                    m_morph.mirror = lead.mirror;
-                    m_morph.blend = lead.blend;
-                    m_morph.halfWidth = from.halfWidth + (m_wave.halfWidth - from.halfWidth) * w;
-                    // Each end of the morph is faded already.
-                    const float keep = m_brush.alpha;
-                    m_brush.alpha = 1;
-                    emitWave(m_morph);
-                    flush(m_morph.blend);
-                    m_brush.alpha = keep;
-                    continue;
-                }
-            }
-            emitWave(m_wave);
-        } else if (layer.type == "bars") {
-            drawBars(layer, state);
-        } else if (layer.type == "shape") {
-            drawShape(layer);
-        } else if (layer.type == "terrain") {
-            drawTerrain(layer, state);
-        } else if (layer.type == "wireframe") {
-            drawWireframe(layer, state);
-        } else if (layer.type == "mesh") {
-            drawMesh(layer, state);
-        } else if (layer.type == "particles") {
-            drawParticles(layer, state);
-        } else if (layer.type == "vectors") {
-            drawVectors(layer);
-        }
+        m_lend = lendsTo(side, int(i));
+        if (m_lend)
+            m_lend->blend = int(blend);
+        m_brush.alpha = shareOf(side, int(i), alpha);
+        drawLayer(layer, scene.layers[size_t(i)]);
+        // What doesn't show is worked out all the same, for the lines and the
+        // sparks that come of it, but the card is spared it.
+        if (m_lend && m_brush.alpha <= 0)
+            m_brush.clear();
         flush(blend);
+        m_brush.alpha = alpha;
+        const bool lent = m_lend;
+        m_lend = nullptr;
+        if (lent && side == Side::Arriving && !m_morph.gathering)
+            drawMorph(int(i));
     }
+    // Old lines that nothing took up this frame, as the layer they pair with
+    // is switched off, leave as they were.
+    for (size_t j = 0; side == Side::Arriving && j < m_morph.lent.size(); ++j) {
+        const morph::Lines &lines = m_morph.lent[j];
+        if (m_morph.used[j] || !lines.whole)
+            continue;
+        drawFor(m_old.get(), 1 - m_mix);
+        for (const auto &line : lines.lines) {
+            WaveShape &was = m_wave;
+            was.points.assign(lines.points.begin() + line.first, lines.points.begin() + line.first + line.count);
+            was.widths.assign(lines.halves.begin() + line.first, lines.halves.begin() + line.first + line.count);
+            was.closed = line.closed;
+            was.dots = line.dots;
+            was.mirror.clear();
+            emitWave(was);
+        }
+        flush(Blend(lines.blend));
+    }
+}
+
+void Engine::drawLayer(const Block &layer, LayerState &state) {
+    if (layer.type == "wave") {
+        buildWave(layer, m_wave);
+        if (m_lend)
+            lendWave(m_wave);
+        if (m_brush.alpha > 0)
+            emitWave(m_wave);
+    } else if (layer.type == "bars") {
+        drawBars(layer, state);
+    } else if (layer.type == "shape") {
+        drawShape(layer);
+    } else if (layer.type == "terrain") {
+        drawTerrain(layer, state);
+    } else if (layer.type == "wireframe") {
+        drawWireframe(layer, state);
+    } else if (layer.type == "mesh") {
+        drawMesh(layer, state);
+    } else if (layer.type == "particles") {
+        drawParticles(layer, state);
+    } else if (layer.type == "vectors") {
+        drawVectors(layer);
+    }
+}
+
+// The lines between an old layer and the new one it turns into. They belong
+// to both and carry their own light, so they show everywhere alike.
+void Engine::drawMorph(int layer) {
+    const size_t partner = size_t(m_morph.partner[size_t(layer)]);
+    const morph::Lines &from = m_morph.lent[partner], &into = m_morph.into;
+    morph::Plan &plan = m_morph.plans[size_t(layer)];
+    plan.fit(from, into);
+    m_morph.used[partner] = plan.count() > 0;
+    const float keep = m_brush.alpha;
+    m_brush.alpha = 1;
+    morph::Stroke &stroke = m_morph.stroke;
+    // Twice over where the two lay down their light in different ways.
+    for (const bool now : {false, true}) {
+        if (now && into.blend == from.blend)
+            break;
+        for (int k = 0; k < plan.count(); ++k) {
+            plan.stroke(k, m_mix, from, into, stroke);
+            const float share = into.blend == from.blend ? 1.f : now ? stroke.over : 1 - stroke.over;
+            m_brush.alpha = share * stroke.line;
+            if (m_brush.alpha > 0)
+                m_brush.polyline(stroke.points, stroke.closed, 0, &stroke.halves);
+            for (size_t p = 0; p < stroke.points.size(); ++p) {
+                m_brush.alpha = share * stroke.dots[p];
+                if (m_brush.alpha > 0)
+                    m_brush.dot(stroke.points[p], stroke.halves[p]);
+            }
+        }
+        flush(Blend(now ? into.blend : from.blend));
+    }
+    m_brush.alpha = keep;
+}
+
+// The gather transition: what the old preset draws breaks up into sparks,
+// which settle where the new one draws. The brighter of two is kept, so that
+// however many meet in a place they never burn.
+void Engine::drawGathering() {
+    constexpr int Sparks = 2200;
+    drawFor(m_scene.get(), 1);
+    for (int k = 0; k < Sparks; ++k) {
+        const morph::Spark spark =
+            morph::gather(k, Sparks, m_mix, m_patternSeed, m_aspect, m_morph.from, m_morph.into);
+        if (spark.head.a <= 0)
+            continue;
+        m_points = {spark.tail, spark.head};
+        m_brush.polyline(m_points, false, spark.half);
+        m_brush.dot(spark.head, spark.half);
+    }
+    flush(Blend::Max);
 }
 
 // The track's name, written into the picture itself for a few seconds. The
@@ -1673,29 +1821,45 @@ void Engine::overlayText(GLuint fbo, int width, int height) {
 }
 
 // The feedback pass asks, for every pixel, where its color comes from. This
-// asks the same of one point on the CPU and turns the answer round: if the
+// asks the same of some places on the CPU and turns the answer round: if the
 // color here came from over there, then what is here is headed the same
 // distance the other way. Particles that follow it ride the picture.
-void Engine::flowAt(Scene &scene, float x, float y, float *toX, float *toY) {
-    const Slots &s = scene.s;
-    const std::vector<double> *V = &scene.warpValues;
-    double px = x, py = y;
-    double rad = std::hypot(double(x), double(y));
-    if (!scene.p.pixel.isEmpty()) {
-        scene.scratch = *V;
-        scene.scratch[size_t(s.x)] = x;
-        scene.scratch[size_t(s.y)] = y;
-        scene.scratch[size_t(s.rad)] = rad;
-        if (scene.pixelReadsAngle)
-            scene.scratch[size_t(s.ang)] = (x == 0 && y == 0) ? 0.0 : std::atan2(double(y), double(x));
-        scene.p.pixel.run(scene.scratch);
-        V = &scene.scratch;
-        px = (*V)[size_t(s.x)];
-        py = (*V)[size_t(s.y)];
-        rad = (*V)[size_t(s.rad)];
+void Engine::flowAt(Scene &scene, float *x, float *y, int count) {
+    // Every place starts from the frame's values, as every pixel does: what
+    // the code leaves in a name at one doesn't reach the next.
+    const std::vector<int> &names = scene.flowNames;
+    static thread_local std::vector<double> lanes;
+    static thread_local std::vector<double *> at;
+    lanes.resize(names.size() * expr::Plan::Most);
+    at.resize(names.size());
+    for (size_t n = 0; n < names.size(); ++n) {
+        at[n] = &lanes[n * expr::Plan::Most];
+        std::fill_n(at[n], count, scene.warpValues[size_t(names[n])]);
     }
-    const auto value = [&](int slot) { return (*V)[size_t(slot)]; };
-    const double k = m_dt * 60.0;
+    const expr::Program &code = scene.p.pixel;
+    const bool readsAngle = code.reads(scene.s.ang);
+    for (int k = 0; k < count; ++k) {
+        const double px = at[0][k] = x[k], py = at[1][k] = y[k];
+        at[2][k] = std::hypot(px, py);
+        if (readsAngle)
+            at[3][k] = px == 0 && py == 0 ? 0.0 : std::atan2(py, px);
+    }
+    scene.scratch = scene.warpValues;
+    if (!code.isEmpty())
+        code.together(names)->run(scene.scratch, at.data(), count, nullptr);
+    for (int k = 0; k < count; ++k) {
+        for (size_t n = 0; n < names.size(); ++n)
+            scene.scratch[size_t(names[n])] = at[n][k];
+        carry(scene, &x[k], &y[k]);
+    }
+}
+
+// One place, moved by the settings the pixel code left for it.
+void Engine::carry(Scene &scene, float *x, float *y) const {
+    const Slots &s = scene.s;
+    const auto value = [&](int slot) { return scene.scratch[size_t(slot)]; };
+    const double px = value(s.x), py = value(s.y), rad = value(s.rad);
+    const double k = m_trailDt * 60.0;
     // What follows from the settings alone, worked out again only when one
     // of them differs from the last point's.
     auto &memo = scene.flow;
@@ -1744,8 +1908,8 @@ void Engine::flowAt(Scene &scene, float x, float y, float *toX, float *toY) {
         qx += w * std::cos(t * 0.753 - (mx * f1 - my * f2));
         qy += w * std::sin(t * 0.825 + (mx * f0 + my * f3));
     }
-    *toX = float(2 * double(x) - qx);
-    *toY = float(2 * double(y) - qy);
+    *x = float(2 * double(*x) - qx);
+    *y = float(2 * double(*y) - qy);
 }
 
 // ----------------------------------------------------------------- geometry
@@ -1912,9 +2076,53 @@ void Engine::emitWave(const WaveShape &shape) {
         draw(-1, -1);
 }
 
+// A wave is lines and nothing else. Its mirror images are lines of their own.
+// It gives way at once even with something filled over it, unlike the layers
+// findCovered() holds back: it comes in front for a moment, but moves from the
+// change's first frame. Held back, the waves of 40 presets would stand still first.
+void Engine::lendWave(const WaveShape &shape) {
+    m_lend->whole = !m_morph.gathering;
+    const bool x = shape.mirror == "x" || shape.mirror == "quad", y = shape.mirror == "y" || shape.mirror == "quad";
+    const auto lend = [&](float flipX, float flipY) {
+        m_lend->begin(shape.closed, shape.dots);
+        for (size_t k = 0; k < shape.points.size(); ++k) {
+            Point p = shape.points[k];
+            p.x *= flipX;
+            p.y *= flipY;
+            m_lend->add(p, shape.widths.empty() ? shape.halfWidth : shape.widths[k]);
+        }
+    };
+    lend(1, 1);
+    if (x)
+        lend(-1, 1);
+    if (y)
+        lend(1, -1);
+    if (shape.mirror == "quad")
+        lend(-1, -1);
+}
+
+void Engine::shed(std::vector<Spot> &spots, float opacity, const Spot &spot) {
+    if (opacity > 0)
+        spots.push_back(spot);
+}
+
+// Half the width of a line lent by what isn't made of lines.
+static constexpr float LentHalf = 1.25f / 1080;
+
+// A bar's outline, given from its foot round to its tip; or, where one line is
+// wanted of them all, its tip as the next piece of the skyline, which a ring of
+// bars closes.
+void Engine::lendBar(const float tip[4], bool first, bool ring, const float (&at)[4][2]) {
+    if (!m_lend)
+        return;
+    if (!m_lendOne || first)
+        m_lend->begin(!m_lendOne || ring, false);
+    for (int c = m_lendOne ? 2 : 0; c < 4; ++c)
+        m_lend->add(Point{at[c][0], at[c][1], tip[0], tip[1], tip[2], tip[3]}, LentHalf);
+}
+
 void Engine::drawBars(const Block &layer, LayerState &state) {
     auto &V = m_on.scene->p.vars.values;
-    const Slots &m_s = m_on.scene->s;
     const int count = countFrom(layer.num("count", V), 4, 128);
     const QString layout = layer.choice("layout");
     const float x0 = float(layer.num("x", V)), y0 = float(layer.num("y", V));
@@ -1923,8 +2131,6 @@ void Engine::drawBars(const Block &layer, LayerState &state) {
     const float angle = float(layer.num("angle", V)), alpha = float(layer.num("alpha", V));
     const float fade = clampTo(float(layer.num("fade", V)), 0.f, 1.f);
     const bool peaks = layer.flag("peaks", V), symmetric = layer.flag("symmetric", V);
-    const ColorSpec *color = layer.color("color");
-    const expr::Program *code = layer.program("point");
 
     // Symmetric: bass in the middle, treble out to both sides.
     static thread_local std::vector<float> bands;
@@ -1935,23 +2141,25 @@ void Engine::drawBars(const Block &layer, LayerState &state) {
 
     const float span = 2 * m_aspect * width, slot = span / float(count);
     const float pixel = 2.f / float(m_height);
+    static thread_local PointRun run;
+    using L = PointRun;
+    beginPoints(run, {L::T, L::I, L::V, L::V2}, {L::R, L::G, L::B, L::A}, layer.color("color"), layer.program("point"));
     for (int i = 0; i < count; ++i) {
-        const int band = symmetric ? std::abs(i * 2 + 1 - count) / 2 : i;
-        const float t = count > 1 ? float(i) / float(count - 1) : 0;
-        V[m_s.t] = t;
-        V[m_s.i] = i;
-        V[m_s.v] = bands[size_t(std::min(band, int(bands.size()) - 1))];
-        V[m_s.v2] = V[m_s.v];
-        float rgb[3];
-        evalColor(color, rgb);
-        V[m_s.r] = rgb[0];
-        V[m_s.g] = rgb[1];
-        V[m_s.b] = rgb[2];
-        V[m_s.a] = alpha;
-        if (code)
-            code->run(V);
-        const float value = std::max(0.f, float(V[m_s.v]));
-        const float tip[4] = {float(V[m_s.r]), float(V[m_s.g]), float(V[m_s.b]), float(V[m_s.a])};
+        const int k = i % L::Most;
+        if (k == 0) {
+            const int some = std::min(count - i, int(L::Most));
+            for (int j = 0; j < some; ++j) {
+                const int bar = i + j, band = symmetric ? std::abs(bar * 2 + 1 - count) / 2 : bar;
+                run.lanes[L::T][j] = float(bar) / float(count - 1);
+                run.lanes[L::I][j] = bar;
+                run.lanes[L::V][j] = run.lanes[L::V2][j] = bands[size_t(std::min(band, int(bands.size()) - 1))];
+                run.lanes[L::A][j] = alpha;
+            }
+            workOut(run, some);
+        }
+        const auto lane = [&](L::Lane n) { return float(run.lanes[n][k]); };
+        const float value = std::max(0.f, lane(L::V));
+        const float tip[4] = {lane(L::R), lane(L::G), lane(L::B), lane(L::A)};
         const float base[4] = {tip[0] * (1 - fade), tip[1] * (1 - fade), tip[2] * (1 - fade), tip[3]};
         float &held = state.peaks[size_t(i)];
         held = std::max(value, held - float(m_dt) * 0.45f);
@@ -1978,7 +2186,11 @@ void Engine::drawBars(const Block &layer, LayerState &state) {
                      x0 + to * std::cos(a + half), y0 + to * std::sin(a + half), foot, head);
             };
             ring(inner, outer, base, tip);
-            m_on.scene->barSpots.push_back(Spot{x0 + outer * std::cos(a), y0 + outer * std::sin(a), value, tip[0], tip[1], tip[2]});
+            const float c0 = std::cos(a - half), s0 = std::sin(a - half), c1 = std::cos(a + half), s1 = std::sin(a + half);
+            lendBar(tip, i == 0, true, {{x0 + inner * c1, y0 + inner * s1}, {x0 + inner * c0, y0 + inner * s0},
+                                        {x0 + outer * c0, y0 + outer * s0}, {x0 + outer * c1, y0 + outer * s1}});
+            shed(m_on.scene->barSpots, tip[3],
+                 Spot{x0 + outer * std::cos(a), y0 + outer * std::sin(a), value, tip[0], tip[1], tip[2]});
             if (peaks)
                 ring(radius + held * height + pixel * 2, radius + held * height + pixel * 5, tip, tip);
         } else {
@@ -1993,11 +2205,27 @@ void Engine::drawBars(const Block &layer, LayerState &state) {
                     quad(left, ground - from, right, ground - from, left, ground - to, right, ground - to, foot, head);
             };
             column(0, value * reach, base, tip);
-            m_on.scene->barSpots.push_back(Spot{(left + right) / 2, ground + value * reach * direction, value, tip[0], tip[1], tip[2]});
+            const float top = ground + value * reach * direction, foot = layout == "center" ? 2 * ground - top : ground;
+            lendBar(tip, i == 0, false, {{right, foot}, {left, foot}, {left, top}, {right, top}});
+            shed(m_on.scene->barSpots, tip[3],
+                 Spot{(left + right) / 2, ground + value * reach * direction, value, tip[0], tip[1], tip[2]});
             if (peaks)
                 column(held * reach + pixel * 2, held * reach + pixel * 5, tip, tip);
         }
     }
+}
+
+// The outline of the shape whose corners are in m_points, in whichever of its
+// colors shows the most: many are bright in the middle and dark at the rim.
+void Engine::lendShape(const float center[4], const float rim[4], float half, const Point &border) {
+    const auto light = [](const float *c) { return std::max({c[0], c[1], c[2]}) * std::min(1.f, c[3]); };
+    const float *lit = &border.r;
+    for (const float *other : {center, rim})
+        if (light(other) > light(lit))
+            lit = other;
+    m_lend->begin(true, false);
+    for (const Point &p : m_points)
+        m_lend->add(Point{p.x, p.y, lit[0], lit[1], lit[2], std::min(1.f, lit[3])}, std::max(half, LentHalf));
 }
 
 void Engine::drawShape(const Block &layer) {
@@ -2087,6 +2315,15 @@ void Engine::drawShape(const Block &layer) {
             }
             m_brush.polyline(m_points, true, clampTo(float(layer.num("borderWidth", V)), 0.f, 40.f) / 1080.f);
         }
+        // Particles can be born at a copy's corners, in the color drawn there.
+        // Its code can set v, how readily it sheds them.
+        const float *const drawn = borderAlpha > 0 ? edge : rim[3] > 0 ? rim : center;
+        const float opacity = std::max({borderAlpha, rim[3], center[3]});
+        if (m_lend)
+            lendShape(center, rim, borderAlpha > 0 ? clampTo(float(layer.num("borderWidth", V)), 0.f, 40.f) / 1080.f : 0.f,
+                      Point{0, 0, edge[0], edge[1], edge[2], borderAlpha});
+        for (const Point &p : m_points)
+            shed(m_on.scene->shapeSpots, opacity, Spot{p.x, p.y, float(V[m_s.v]), drawn[0], drawn[1], drawn[2]});
     }
 }
 
@@ -2094,7 +2331,6 @@ void Engine::drawShape(const Block &layer) {
 // front.
 void Engine::drawTerrain(const Block &layer, LayerState &state) {
     auto &V = m_on.scene->p.vars.values;
-    const Slots &m_s = m_on.scene->s;
     const int rows = countFrom(layer.num("rows", V), 8, 64), cols = countFrom(layer.num("cols", V), 16, 128);
     const QString style = layer.choice("style");
     const float height = float(layer.num("height", V)), width = float(layer.num("width", V));
@@ -2127,25 +2363,48 @@ void Engine::drawTerrain(const Block &layer, LayerState &state) {
     // it by the phase, so the scroll is smooth between pushes.
     static thread_local std::vector<Point> grid;
     grid.resize(size_t(rows + 1) * size_t(cols));
+    static thread_local PointRun run;
+    using L = PointRun;
+    beginPoints(run, {L::T, L::I, L::V}, {}, color, nullptr);
     for (int row = 0; row <= rows; ++row) {
         const float d = row == 0 ? 0.f : (float(row - 1) + float(state.phase)) / float(rows);
         const float s = 1.f / (1.f + d * depth);
         const float fadeOut = alpha * std::pow(std::max(0.f, 1.f - d), 1.4f);
         const float *values = row == 0 ? live.data() : &state.history[size_t(row - 1) * size_t(cols)];
-        for (int col = 0; col < cols; ++col) {
-            const float t = float(col) / float(cols - 1);
-            V[m_s.t] = t;
-            V[m_s.i] = d;
-            V[m_s.v] = values[col];
-            float rgb[3];
-            evalColor(color, rgb);
-            grid[size_t(row) * size_t(cols) + size_t(col)] =
-                Point{(t * 2 - 1) * width * s, horizon + (front - horizon) * s + values[col] * height * s, rgb[0],
-                      rgb[1], rgb[2], fadeOut};
+        for (int from = 0; from < cols; from += L::Most) {
+            const int count = std::min(cols - from, int(L::Most));
+            for (int k = 0; k < count; ++k) {
+                run.lanes[L::T][k] = float(from + k) / float(cols - 1);
+                run.lanes[L::I][k] = d;
+                run.lanes[L::V][k] = values[from + k];
+            }
+            workOut(run, count);
+            for (int k = 0; k < count; ++k) {
+                const auto lane = [&](L::Lane n) { return float(run.lanes[n][k]); };
+                grid[size_t(row) * size_t(cols) + size_t(from + k)] =
+                    Point{(lane(L::T) * 2 - 1) * width * s,
+                          horizon + (front - horizon) * s + lane(L::V) * height * s, lane(L::R), lane(L::G),
+                          lane(L::B), fadeOut};
+            }
         }
     }
+    drawGround(grid, rows, cols, style, halfWidth);
+}
+
+// A terrain's rows, drawn, lent or both, and its strands where it has them.
+void Engine::drawGround(const std::vector<Point> &grid, int rows, int cols, const QString &style, float halfWidth) {
+    if (m_lend)
+        m_lend->whole = m_lendWhole && halfWidth > 0;
+    const bool lent = m_lend && m_lend->whole;
     for (int row = 0; row <= rows; ++row) {
         m_points.assign(grid.begin() + row * cols, grid.begin() + (row + 1) * cols);
+        if (m_lend) {
+            m_lend->begin(false, style == "dots");
+            for (const Point &p : m_points)
+                m_lend->add(p, style == "dots" ? halfWidth * 1.5f : halfWidth);
+        }
+        if (lent)
+            continue;
         if (style == "dots") {
             for (const Point &p : m_points)
                 m_brush.dot(p, halfWidth * 1.5f);
@@ -2193,15 +2452,26 @@ void Engine::drawWireframe(const Block &layer, LayerState &state) {
     // Read before the point code runs, which may change what they read.
     const QString style = layer.choice("style");
     const float halfWidth = clampTo(float(layer.num("thickness", V)), 0.f, 20.f) / 1080.f;
-    const bool solid = layer.flag("solid", V);
+    const bool solid = layer.flag("solid", V), hides = hidesSparks(layer);
     const Brush::Fill fill = fillOf(layer, V);
 
     static thread_local std::vector<SheetPoint> grid;
     const SheetView view = buildSheet(layer, state, live, rows, across, folded, grid);
+    if (m_lend) {
+        m_lend->whole = m_lendWhole && !solid && halfWidth > 0;
+        lendSheet(grid, rows, across, view, style, halfWidth);
+    }
     if (solid)
         m_brush.drawSolidSheet(grid, rows, across, view, style, halfWidth, fill);
-    else
+    else if (!m_lend || !m_lend->whole)
         m_brush.drawSheetLines(grid, rows, across, view, style, halfWidth);
+    else if (style == "mesh") // its rows are lent, its strands are left
+        m_brush.drawSheetLines(grid, rows, across, view, "strands", halfWidth * 0.7f);
+    for (int k = 0; hides && k < rows * across; ++k)
+        if (k % across + 1 < across) {
+            coverSparks(grid[size_t(k)], grid[size_t(k + 1)], grid[size_t(k + across)], view);
+            coverSparks(grid[size_t(k + 1)], grid[size_t(k + across)], grid[size_t(k + across + 1)], view);
+        }
 
     // Particles born "at the wave" can be born along the newest sample too.
     for (int col = 0; col < across; ++col) {
@@ -2211,7 +2481,29 @@ void Engine::drawWireframe(const Block &layer, LayerState &state) {
         const Point on = view.project(p);
         const float s = float(col) / float(across - 1);
         const float at = (folded ? 1 - std::abs(s * 2 - 1) : s) * float(bins - 1);
-        m_on.scene->waveSpots.push_back(Spot{on.x, on.y, live[size_t(std::min(int(at + 0.5f), bins - 1))], on.r, on.g, on.b});
+        shed(m_on.scene->waveSpots, on.a,
+             Spot{on.x, on.y, live[size_t(std::min(int(at + 0.5f), bins - 1))], on.r, on.g, on.b,
+                  p.z * view.size});
+    }
+}
+
+// A sheet's rows, or its strands where that is all it shows. A line that passes
+// behind the lens keeps its place among the others, without light, so that
+// their number holds.
+void Engine::lendSheet(const std::vector<SheetPoint> &grid, int rows, int across, const SheetView &view,
+                       const QString &style, float halfWidth) {
+    const bool strands = style == "strands";
+    const int lines = strands ? across : rows + 1, count = strands ? rows + 1 : across;
+    for (int line = 0; line < lines; ++line) {
+        m_lend->begin(false, style == "dots");
+        for (int k = 0; k < count; ++k) {
+            const SheetPoint &p = grid[size_t(strands ? k * across + line : line * across + k)];
+            Point on = view.shows(p) ? view.project(p) : Point{view.x, view.y, 0, 0, 0, 0};
+            // One just in front of the lens lands far off the screen.
+            on.x = clampTo(on.x, -4.f, 4.f);
+            on.y = clampTo(on.y, -4.f, 4.f);
+            m_lend->add(on, style == "dots" ? view.dotHalf(halfWidth, p.z) : halfWidth);
+        }
     }
 }
 
@@ -2253,7 +2545,7 @@ const std::vector<float> &Engine::takeSamples(const Block &layer, LayerState &st
 
 // A point of a sheet or a mesh as it was worked out, once the camera has turned
 // it.
-static Brush::SheetPoint pointOf(const PointRun &run, int k, const Turn &turn) {
+static Brush::SheetPoint pointOf(const PointRun &run, int k, const Brush::Turn &turn) {
     using L = PointRun;
     const auto lane = [&](int n) { return float(run.lanes[n][k]); };
     const float place[3] = {lane(L::X), lane(L::Y), lane(L::Z)};
@@ -2374,23 +2666,51 @@ void Engine::drawMeshCopy(const Block &layer, const mesh::Geometry &shape, Bins 
     // Read before the point code runs, which may change what they read.
     const bool dots = layer.choice("style") == "dots";
     const float halfWidth = clampTo(float(layer.num("thickness", V)), 0.f, 20.f) / 1080.f;
-    const bool solid = layer.flag("solid", V);
+    const bool solid = layer.flag("solid", V), hides = hidesSparks(layer);
     const Brush::Fill fill = fillOf(layer, V);
 
     static thread_local std::vector<SheetPoint> points;
     static thread_local std::vector<float> levels;
     const SheetView view = placeMesh(layer, shape, hearing, points, levels);
+    if (m_lend) {
+        m_lend->whole = m_lendWhole && !solid && halfWidth > 0;
+        lendMesh(shape, points, view, dots, m_lend->whole ? halfWidth : std::max(halfWidth, LentHalf));
+    }
     if (solid)
         m_brush.drawSolidMesh(shape, points, view, dots, halfWidth, fill);
-    else
+    else if (!m_lend || !m_lend->whole)
         m_brush.drawMeshLines(shape, points, view, dots, halfWidth);
+    if (hides)
+        for (int f = 0; f < shape.faces(); ++f) {
+            const auto corner = [&](int k) { return points[size_t(shape.corners[size_t(k)])]; };
+            for (int k = shape.first[size_t(f)] + 1; k + 1 < shape.first[size_t(f) + 1]; ++k)
+                coverSparks(corner(shape.first[size_t(f)]), corner(k), corner(k + 1), view);
+        }
 
     // Particles born "at the wave" can be born at its corners too.
     for (size_t k = 0; k < points.size(); ++k)
         if (view.shows(points[k])) {
             const Point on = view.project(points[k]);
-            m_on.scene->waveSpots.push_back(Spot{on.x, on.y, levels[k], on.r, on.g, on.b});
+            shed(m_on.scene->waveSpots, on.a, Spot{on.x, on.y, levels[k], on.r, on.g, on.b, points[k].z * view.size});
         }
+}
+
+// A mesh's edges, each a line of its own. As dots it is its corners instead, two
+// to a line: by its edges each would be drawn once for every edge it has.
+void Engine::lendMesh(const mesh::Geometry &shape, const std::vector<SheetPoint> &points, const SheetView &view,
+                      bool dots, float halfWidth) {
+    const size_t ends = dots ? points.size() : shape.edges.size();
+    for (size_t end = 0; end < ends; ++end) {
+        const SheetPoint &p = points[dots ? end : size_t(shape.edges[end])];
+        if (end % 2 == 0)
+            m_lend->begin(false, dots);
+        // An edge that passes behind the lens ends there, as it is drawn.
+        const SheetPoint &far = points[dots ? end : size_t(shape.edges[end ^ 1])];
+        m_lend->add(view.shows(p) ? view.project(p)
+                    : !dots && view.shows(far) ? view.project(view.cut(far, p))
+                                               : Point{view.x, view.y, 0, 0, 0, 0},
+                    dots ? view.dotHalf(halfWidth, p.z) : halfWidth);
+    }
 }
 
 // Every corner as the camera sees it, before perspective, and the level of
@@ -2452,144 +2772,124 @@ Brush::SheetView Engine::placeMesh(const Block &layer, const mesh::Geometry &g, 
     return view;
 }
 
+// Whether sparks with depth pass behind this layer: it paints its faces over
+// what is there, and there are such sparks.
+bool Engine::hidesSparks(const Block &layer) const {
+    return m_on.scene->covers && layer.flag("solid", m_on.scene->p.vars.values) && layer.choice("blend") == "over";
+}
+
+// Notes where a face of a solid layer is, so that sparks with depth can pass
+// behind it. The smaller it is drawn, the shallower it is.
+void Engine::coverSparks(const SheetPoint &a, const SheetPoint &b, const SheetPoint &c, const SheetView &view) {
+    for (const SheetPoint *p : {&a, &b, &c})
+        if (view.size <= 0 || !view.shows(*p) || p->a <= 0)
+            return;
+    const auto corner = [&](const SheetPoint &p) {
+        const Point on = view.project(p);
+        return Cover::Corner{on.x / m_aspect, on.y, p.z * view.size};
+    };
+    m_on.scene->cover.add(corner(a), corner(b), corner(c), view.distance * view.size);
+}
+
+// Through a change the new preset takes over the old one's sparks: first layer
+// to first layer, and so on.
+void Engine::handOverSparks(float share) {
+    for (size_t i = 0; i < m_morph.partner.size() && i < m_scene->layers.size(); ++i) {
+        const int from = m_morph.partner[i];
+        if (from < 0 || m_scene->p.layers.at(qsizetype(i)).type != "particles" || !m_old->layers[size_t(from)].passing ||
+            !m_old->p.layers.at(from).flag("enabled", m_old->p.vars.values))
+            continue;
+        Sparks::handOver(m_old->layers[size_t(from)].particles, m_scene->layers[i].particles, share, m_dice);
+    }
+}
+
 // Sparks. Besides flying on their own they can be born where the sound is
-// (along a wave, on top of the bars), ride the picture's own flow, drift
-// through a slowly changing field of currents, and be pulled toward or
-// swung around a point.
+// loud, ride the flow of the feedback so they move with the picture, follow a
+// slowly changing field of currents, or be pulled to and swung around a point.
 void Engine::drawParticles(const Block &layer, LayerState &state) {
     auto &V = m_on.scene->p.vars.values;
-    const Slots &m_s = m_on.scene->s;
-    const size_t limit = size_t(countFrom(layer.num("count", V), 16, 4000));
-    const QString origin = layer.choice("emit"), edge = layer.choice("edge");
-    const float x0 = float(layer.num("x", V)), y0 = float(layer.num("y", V)), area = float(layer.num("area", V));
-    const float speed = float(layer.num("speed", V)), angle = float(layer.num("angle", V));
-    const float spread = float(layer.num("spread", V)), gravity = float(layer.num("gravity", V));
-    const float drag = float(layer.num("drag", V)), life = std::max(0.05f, float(layer.num("life", V)));
-    const float flow = float(layer.num("flow", V)), field = float(layer.num("field", V));
-    const float fieldScale = float(layer.num("fieldScale", V)), fieldSpeed = float(layer.num("fieldSpeed", V));
-    const float pull = float(layer.num("pull", V)), swirl = float(layer.num("swirl", V));
-    const float streak = float(layer.num("streak", V));
-    const float halfSize = clampTo(float(layer.num("size", V)), 0.f, 60.f) / 1080.f,
-                alpha = float(layer.num("alpha", V));
-    const ColorSpec *color = layer.color("color");
-    const float dt = float(m_dt);
+    const auto num = [&](const char *key) { return float(layer.num(key, V)); };
+    const size_t limit = size_t(countFrom(layer.num("count", V), 16, Sparks::Most));
+    // Braces work these out in order, so formulas roll the dice in order.
+    Sparks s{num("x"), num("y"), num("area"), num("speed"), num("angle"), num("spread"), num("gravity"),
+             num("drag"), std::max(0.05f, num("life")), num("flow"), num("field"), num("fieldScale"),
+             num("fieldSpeed"), num("pull"), num("swirl"), num("streak"),
+             clampTo(num("size"), 0.f, 60.f) / 1080.f, num("alpha"), std::max(0.f, num("depth")),
+             clampTo(num("fog"), 0.f, 1.f), layer.choice("emit"), layer.choice("edge"),
+             Turn(num("yaw"), num("pitch"), num("roll")),
+             SheetView{std::max(0.2f, num("distance")), 1, 0, 0, 0, 0, 1}, m_aspect};
+    s.view.x = s.x;
+    s.view.y = s.y;
+    s.land(state.particles, m_old ? (1 - m_blend) / m_blendRate : 0, m_dice);
+    // A layer whose sparks go over to another fades by having fewer.
+    double rate = std::max(0.0, layer.num("rate", V));
+    if (state.passing)
+        rate *= std::exchange(m_brush.alpha, 1.f);
+    // The new preset's own fade in one by one, as those it takes over are there
+    // already.
+    const float shown = m_on.scene == m_scene.get() ? std::exchange(m_brush.alpha, 1.f) : 1;
 
-    // A visitor may have no wave or bars of its own to be born at: it
+    // A visitor may have no wave, bars or shape of its own to be born at: it
     // borrows the preset's.
-    Scene &host = flowing();
-    const std::vector<Spot> &ownSpots = origin == "bars" ? m_on.scene->barSpots : m_on.scene->waveSpots;
-    const std::vector<Spot> &spots = !ownSpots.empty() ? ownSpots : origin == "bars" ? host.barSpots : host.waveSpots;
-    const bool fromSpots = origin == "wave" || origin == "bars";
+    const bool fromBars = s.origin == "bars", fromShape = s.origin == "shape";
+    const auto spotsIn = [&](const Scene &scene) -> const std::vector<Spot> & {
+        return fromBars ? scene.barSpots : fromShape ? scene.shapeSpots : scene.waveSpots;
+    };
+    const std::vector<Spot> &spots = !spotsIn(*m_on.scene).empty() ? spotsIn(*m_on.scene) : spotsIn(flowing());
+    const bool nowhere = (s.origin == "wave" || fromBars || fromShape) && spots.empty();
 
-    state.owed += std::max(0.0, layer.num("rate", V)) * m_dt;
+    // Those taken over leave the layer as much room for its own.
+    size_t own = size_t(std::count_if(state.particles.begin(), state.particles.end(),
+                                      [](const Spark &p) { return !p.guest; }));
+    state.owed += rate * m_dt;
     int born = 0;
     while (state.owed >= 1 && born++ < 400) {
         state.owed -= 1;
-        if (state.particles.size() >= limit)
-            continue;
-        float x = x0, y = y0, direction = angle + (random() - 0.5f) * spread;
-        float red = 1, green = 1, blue = 1; // born where nothing is drawn: white
-        if (fromSpots) {
-            if (spots.empty())
-                continue;
-            // The louder of two random places, so sparks gather on the peaks
-            // without leaving the quiet stretches bare.
-            const Spot &a = spots[size_t(random() * float(spots.size())) % spots.size()];
-            const Spot &b = spots[size_t(random() * float(spots.size())) % spots.size()];
-            const Spot &spot = a.level >= b.level ? a : b;
-            x = spot.x;
-            y = spot.y;
-            red = spot.r;
-            green = spot.g;
-            blue = spot.b;
-        } else if (origin == "edges") {
-            const float along = random() * 2 - 1;
-            const int side = int(random() * 4) % 4;
-            x = side == 0 ? -m_aspect : side == 1 ? m_aspect : along * m_aspect;
-            y = side == 2 ? -1.f : side == 3 ? 1.f : along;
-            direction = std::atan2(y0 - y, x0 - x) + (random() - 0.5f) * spread;
-        } else if (origin == "screen") {
-            x = (random() * 2 - 1) * m_aspect;
-            y = random() * 2 - 1;
-        } else {
-            const float offset = area * std::sqrt(random()), around = random() * Tau;
-            x += offset * std::cos(around);
-            y += offset * std::sin(around);
+        if (own < limit && !nowhere) {
+            state.particles.push_back(s.born(spots, m_dice));
+            ++own;
         }
-        const float pace = speed * (0.55f + 0.9f * random());
-        state.particles.push_back(Particle{x, y, pace * std::cos(direction), pace * std::sin(direction), 0.f,
-                                           life * (0.6f + 0.8f * random()), random(), red, green, blue});
     }
     state.owed = std::min(state.owed, 400.0);
 
-    const float slow = std::exp(-drag * dt);
-    const float edgeX = m_aspect + 0.05f, edgeY = 1.05f;
-    const double fieldTime = m_on.scene->time * fieldSpeed;
-    size_t kept = 0;
-    for (Particle &p : state.particles) {
-        p.age += dt;
-        if (p.age >= p.life)
-            continue;
-        if (field != 0) {
-            // Two layers of smooth noise read as a heading: neighbours head
-            // the same way, so the sparks trace out currents.
-            const double nx = p.x * fieldScale, ny = p.y * fieldScale;
-            const double heading = (expr::noise(nx + 31.7, ny + fieldTime) +
-                                    0.5 * expr::noise(nx * 2.1 - fieldTime, ny * 2.1 + 5.3)) * double(Tau) * 1.6;
-            p.vx += float(std::cos(heading)) * field * dt;
-            p.vy += float(std::sin(heading)) * field * dt;
+    s.move(state.particles, float(m_dt), m_on.scene->time);
+    drawSparks(s, layer, state.particles, shown);
+}
+
+void Engine::drawSparks(const Sparks &s, const Block &layer, std::vector<Spark> &sparks, float shown) {
+    static thread_local std::vector<Sparks::Seen> seen;
+    seen.clear();
+    static thread_local PointRun run;
+    using L = PointRun;
+    static_assert(L::Most == Sparks::Run);
+    beginPoints(run, {L::T, L::I, L::V, L::R, L::G, L::B}, {}, layer.color("color"), nullptr);
+    const Sparks::Flow flow = [this](float *x, float *y, int count) { flowAt(flowing(), x, y, count); };
+    for (size_t from = 0; from < sparks.size(); from += L::Most) {
+        const int count = int(std::min(sparks.size() - from, size_t(L::Most)));
+        Spark *const some = &sparks[from];
+        s.carry(some, count, flow);
+        for (int k = 0; k < count; ++k) {
+            const Spark &p = some[k];
+            run.lanes[L::T][k] = p.age / p.life;
+            run.lanes[L::I][k] = p.seed;
+            run.lanes[L::V][k] = std::sqrt(p.vx * p.vx + p.vy * p.vy + p.vz * p.vz);
+            run.lanes[L::R][k] = p.r;
+            run.lanes[L::G][k] = p.g;
+            run.lanes[L::B][k] = p.b;
         }
-        if (pull != 0 || swirl != 0) {
-            const float tx = x0 - p.x, ty = y0 - p.y, distance = std::sqrt(tx * tx + ty * ty) + 0.05f;
-            p.vx += (tx * pull - ty * swirl) / distance * dt;
-            p.vy += (ty * pull + tx * swirl) / distance * dt;
+        workOut(run, count);
+        for (int k = 0; k < count; ++k) {
+            const float rgb[3] = {float(run.lanes[L::R][k]), float(run.lanes[L::G][k]), float(run.lanes[L::B][k])};
+            s.draw(some[k], rgb, shown, m_old && some[k].turning ? m_step : 1, m_brush, seen);
         }
-        p.vx *= slow;
-        p.vy = p.vy * slow - gravity * dt;
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        if (flow != 0) {
-            float fx, fy;
-            flowAt(host, p.x, p.y, &fx, &fy);
-            p.x += (fx - p.x) * flow;
-            p.y += (fy - p.y) * flow;
-        }
-        if (edge == "wrap") {
-            if (p.x > edgeX) p.x -= 2 * edgeX; else if (p.x < -edgeX) p.x += 2 * edgeX;
-            if (p.y > edgeY) p.y -= 2 * edgeY; else if (p.y < -edgeY) p.y += 2 * edgeY;
-        } else if (edge == "bounce") {
-            if (std::abs(p.x) > m_aspect) { p.x = clampTo(p.x, -m_aspect, m_aspect); p.vx = -p.vx; }
-            if (std::abs(p.y) > 1) { p.y = clampTo(p.y, -1.f, 1.f); p.vy = -p.vy; }
-        }
-        const float t = p.age / p.life;
-        V[m_s.t] = t;
-        V[m_s.i] = p.seed;
-        V[m_s.v] = std::sqrt(p.vx * p.vx + p.vy * p.vy);
-        V[m_s.r] = p.r;
-        V[m_s.g] = p.g;
-        V[m_s.b] = p.b;
-        float rgb[3];
-        evalColor(color, rgb);
-        const float shown = alpha * (1 - t * t);
-        if (streak > 0) {
-            // A short line back along the way it came, fading to nothing.
-            m_points.clear();
-            m_points.push_back(Point{p.x - p.vx * streak, p.y - p.vy * streak, rgb[0], rgb[1], rgb[2], 0});
-            m_points.push_back(Point{p.x, p.y, rgb[0], rgb[1], rgb[2], shown});
-            m_brush.polyline(m_points, false, halfSize);
-        } else {
-            m_brush.dot(Point{p.x, p.y, rgb[0], rgb[1], rgb[2], shown}, halfSize);
-        }
-        state.particles[kept++] = p;
     }
-    state.particles.resize(kept);
+    s.paint(seen, layer.choice("blend") == "over", m_brush, m_on.scene->cover);
 }
 
 // A grid of strokes, each pointing where the picture at its foot is being
 // carried: the flow itself, made visible, as motion vectors.
 void Engine::drawVectors(const Block &layer) {
     auto &V = m_on.scene->p.vars.values;
-    const Slots &m_s = m_on.scene->s;
     const int cols = countFrom(layer.num("cols", V), 2, 64), rows = countFrom(layer.num("rows", V), 2, 48);
     const float length = float(layer.num("length", V)), alpha = float(layer.num("alpha", V));
     const float halfWidth = clampTo(float(layer.num("thickness", V)), 0.f, 24.f) / 1080.f;
@@ -2598,35 +2898,62 @@ void Engine::drawVectors(const Block &layer) {
     Scene &host = flowing();
     const float cellX = 2 * m_aspect / float(cols), cellY = 2.f / float(rows);
     const float longest = 1.6f * std::max(cellX, cellY);
+    static thread_local PointRun run;
+    using L = PointRun;
+    static_assert(L::Most >= 64, "a row is worked out in one go");
+    beginPoints(run, {L::T, L::I, L::V, L::X, L::Y}, {}, color, nullptr);
+    float dx[L::Most], dy[L::Most], reach[L::Most];
+    if (m_lend)
+        m_lend->whole = m_lendWhole && halfWidth > 0;
     for (int row = 0; row < rows; ++row) {
+        const float y = -1 + (float(row) + 0.5f) * cellY;
         for (int col = 0; col < cols; ++col) {
-            const float x = -m_aspect + (float(col) + 0.5f) * cellX, y = -1 + (float(row) + 0.5f) * cellY;
-            float tx, ty;
-            flowAt(host, x, y, &tx, &ty);
+            dx[col] = -m_aspect + (float(col) + 0.5f) * cellX;
+            dy[col] = y;
+        }
+        flowAt(host, dx, dy, cols);
+        for (int col = 0; col < cols; ++col) {
+            const float x = -m_aspect + (float(col) + 0.5f) * cellX;
             // One frame's movement is tiny; twelve sixtieths of a second of it
             // make a stroke. The flow comes scaled to the frame's length, so
             // a stroke is as long at 240 frames a second as at 60.
-            const float frames = 12 * length / std::max(float(m_dt * 60.0), 0.05f);
-            float dx = (tx - x) * frames, dy = (ty - y) * frames;
-            const float reach = std::sqrt(dx * dx + dy * dy);
-            if (reach > longest) {
-                dx *= longest / reach;
-                dy *= longest / reach;
+            const float frames = 12 * length / std::max(float(m_trailDt * 60.0), 0.05f);
+            dx[col] = (dx[col] - x) * frames;
+            dy[col] = (dy[col] - y) * frames;
+            reach[col] = std::sqrt(dx[col] * dx[col] + dy[col] * dy[col]);
+            if (reach[col] > longest) {
+                dx[col] *= longest / reach[col];
+                dy[col] *= longest / reach[col];
             }
-            V[m_s.t] = double(col) / (cols - 1);
-            V[m_s.i] = double(row) / (rows - 1);
-            V[m_s.v] = double(reach) / std::max(0.01, double(length)) * 5;
-            V[m_s.x] = x;
-            V[m_s.y] = y;
-            float rgb[3];
-            evalColor(color, rgb);
-            if (dots || reach < 2.f / float(m_height)) {
-                m_brush.dot(Point{x, y, rgb[0], rgb[1], rgb[2], alpha}, halfWidth * 1.4f);
+            run.lanes[L::T][col] = double(col) / (cols - 1);
+            run.lanes[L::I][col] = double(row) / (rows - 1);
+            run.lanes[L::V][col] = double(reach[col]) / std::max(0.01, double(length)) * 5;
+            run.lanes[L::X][col] = x;
+            run.lanes[L::Y][col] = y;
+        }
+        workOut(run, cols);
+        for (int col = 0; col < cols; ++col) {
+            const auto lane = [&](L::Lane n) { return float(run.lanes[n][col]); };
+            // A stroke comes up from nothing at its foot; a dot is all foot.
+            const bool dot = dots || reach[col] < 2.f / float(m_height);
+            const float half = dot ? halfWidth * 1.4f : halfWidth;
+            const Point foot{lane(L::X), y, lane(L::R), lane(L::G), lane(L::B), dot ? alpha : 0};
+            Point tip = foot;
+            tip.x += dx[col];
+            tip.y += dy[col];
+            tip.a = dot ? 0 : alpha;
+            if (m_lend) {
+                m_lend->begin(false, dot);
+                m_lend->add(foot, half);
+                m_lend->add(tip, half);
+            }
+            if (m_lend && m_lend->whole)
+                continue;
+            if (dot) {
+                m_brush.dot(foot, half);
             } else {
-                m_points.clear();
-                m_points.push_back(Point{x, y, rgb[0], rgb[1], rgb[2], 0});
-                m_points.push_back(Point{x + dx, y + dy, rgb[0], rgb[1], rgb[2], alpha});
-                m_brush.polyline(m_points, false, halfWidth);
+                m_points = {foot, tip};
+                m_brush.polyline(m_points, false, half);
             }
         }
     }

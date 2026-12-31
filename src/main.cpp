@@ -29,6 +29,12 @@
 // The window's QML module, which is in a static library (see CMakeLists.txt).
 Q_IMPORT_QML_PLUGIN(TrancePlugin)
 
+// Asking what a command that opens a window does opens none.
+static bool asksForHelp(int argc, char *argv[]) {
+    const QString option = argc > 2 ? QString::fromLocal8Bit(argv[2]) : QString();
+    return option == "--help" || option == "-h";
+}
+
 int main(int argc, char *argv[]) {
     // The presets and the rest of resources.qrc are in a static library,
     // which the linker leaves out unless something asks for them.
@@ -43,7 +49,7 @@ int main(int argc, char *argv[]) {
     // Commands that need no window run without a display. On Windows there
     // always is one, and Qt's stand-in for a display has no OpenGL there to
     // render and check with, so the real one is used and nothing is shown.
-    if (isCliCommand(command)) {
+    if (isCliCommand(command) || asksForHelp(argc, argv)) {
 #ifdef Q_OS_MACOS
         // As on Windows; and a command isn't an app with a place in the Dock.
         qputenv("QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM", "1");

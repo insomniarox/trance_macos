@@ -1,0 +1,118 @@
+{
+  "name": "Bramble",
+  "author": "Trance",
+  "description": "Made after the logos of black metal bands, which nobody can read and nobody is meant to: a thicket of thorns, the same on both sides, white on black, in a misty wood in winter. It has six pairs of branches, one for each range of the sound. When its range gets loud a branch lashes out and its thorns shoot up long and thin; when the sound is gone it draws them in. The cymbals drive the snow.",
+  "palette": [
+    "#020304",
+    "#0d1318",
+    "#26323a",
+    "#5a6a73",
+    "#a9b7bd",
+    "#f4f8f8"
+  ],
+  "init": "e0 = 0.6\ne1 = 0.6\ne2 = 0.6\ne3 = 0.6\ne4 = 0.6\ne5 = 0.6\nph = 0",
+  "frame": "kbr = palette_r(1/6)\nkbg = palette_g(1/6)\nkbb = palette_b(1/6)\nkdr = palette_r(3/6)\nkdg = palette_g(3/6)\nkdb = palette_b(3/6)\ne0 = e0 + (min(sub, 2) - e0)*min(1, dt*(min(sub, 2) > e0 ? 28 : 7))\ne1 = e1 + (min(low, 2) - e1)*min(1, dt*(min(low, 2) > e1 ? 28 : 7))\ne2 = e2 + (min(lowmid, 2) - e2)*min(1, dt*(min(lowmid, 2) > e2 ? 28 : 7))\ne3 = e3 + (min(highmid, 2) - e3)*min(1, dt*(min(highmid, 2) > e3 ? 28 : 7))\ne4 = e4 + (min(presence, 2) - e4)*min(1, dt*(min(presence, 2) > e4 ? 28 : 7))\ne5 = e5 + (min(air, 2) - e5)*min(1, dt*(min(air, 2) > e5 ? 28 : 7))\nph = ph + dt*(0.3 + 0.7*min(vol_att, 2))\nlow1 = low1 + (max(e0, e1) - low1)*min(1, dt*8)",
+  "feedback": {
+    "decay": 0.7,
+    "drain": 0.004,
+    "edge": "black"
+  },
+  "layers": [
+    {
+      "type": "particles",
+      "emit": "screen",
+      "count": 500,
+      "rate": "50 + 160*e5",
+      "speed": 0.12,
+      "angle": -1.9,
+      "spread": 0.7,
+      "gravity": 0.12,
+      "field": 0.35,
+      "life": 3,
+      "size": "2 + 1.6*e5",
+      "color": "palette(0.6667 + 0.1*i)",
+      "alpha": 0.7,
+      "blend": "max",
+      "edge": "wrap"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 240,
+      "smooth": 0,
+      "thickness": 10,
+      "blend": "max",
+      "mirror": "x",
+      "color": "palette(0.8333)",
+      "alpha": 1,
+      "point": "limb = i < 40 ? 1 : 0\nn1 = floor((i - 40)/5)\nj = limb ? i : mod(i - 40, 5)\ns = limb ? clamp((i - 1)/37, 0, 1) : (n1 + 0.5 + 0.7*noise(n1*3.3, 0 + 5))/41\ngrow = 0.86 + 0.14*min(e0, 1.4)/1.4\nlash = 0.045*e0*e0*s*sin(s*7 - ph*4 + 0)\nbx = 0.0 + 1.72*s*grow\nby = -0.12 + -0.62*pow(s, 2.2) + 0.05*sin(s*7.0 + 0.0) + lash\ndirx = 1.72\ndiry = -0.62*2.2*pow(max(s, 0.03), 1.20) + 0.350*cos(s*7.0 + 0.0)\ndl = length(dirx, diry)\ndirx = dirx/dl\ndiry = diry/dl\nown = noise(n1*7.7 + 3, 0*5 + 11)\nbig = 0.4 + 1.5*own*own*own*2\nside = mod(n1, 2)*2 - 1\nstab = big*(0.05 + 0.13*pow(e0, 1.6))*(1 - 0.5*s)\nv1 = clamp(j - 1, 0, 2)/2\nlean = 0.1 + 0.9*fract(own*7) + 0.7*v1\nreach = limb ? 0 : stab*v1\nx = (bx + reach*(dirx*lean - diry*side))*aspect/1.78\ny = by + reach*(diry*lean + dirx*side)\ngirth = 17*(1 - 0.8*s)*(0.75 + 0.35*e0)\nsize = limb ? girth + 1.5 : (0.55*girth + 4)*(1 - v1) + 0.6\na = limb ? above(i, 0.5)*below(i, 38.5) : above(j, 0.5)*below(j, 3.5)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 240,
+      "smooth": 0,
+      "thickness": 10,
+      "blend": "max",
+      "mirror": "x",
+      "color": "palette(0.8333)",
+      "alpha": 1,
+      "point": "limb = i < 40 ? 1 : 0\nn1 = floor((i - 40)/5)\nj = limb ? i : mod(i - 40, 5)\ns = limb ? clamp((i - 1)/37, 0, 1) : (n1 + 0.5 + 0.7*noise(n1*3.3, 1 + 5))/41\ngrow = 0.86 + 0.14*min(e1, 1.4)/1.4\nlash = 0.045*e1*e1*s*sin(s*7 - ph*4 + 1)\nbx = 0.0 + 1.72*s*grow\nby = 0.12 + 0.62*pow(s, 2.2) + 0.05*sin(s*8.3 + 2.1) + lash\ndirx = 1.72\ndiry = 0.62*2.2*pow(max(s, 0.03), 1.20) + 0.415*cos(s*8.3 + 2.1)\ndl = length(dirx, diry)\ndirx = dirx/dl\ndiry = diry/dl\nown = noise(n1*7.7 + 3, 1*5 + 11)\nbig = 0.4 + 1.5*own*own*own*2\nside = mod(n1, 2)*2 - 1\nstab = big*(0.05 + 0.13*pow(e1, 1.6))*(1 - 0.5*s)\nv1 = clamp(j - 1, 0, 2)/2\nlean = 0.1 + 0.9*fract(own*7) + 0.7*v1\nreach = limb ? 0 : stab*v1\nx = (bx + reach*(dirx*lean - diry*side))*aspect/1.78\ny = by + reach*(diry*lean + dirx*side)\ngirth = 16*(1 - 0.8*s)*(0.75 + 0.35*e1)\nsize = limb ? girth + 1.5 : (0.55*girth + 4)*(1 - v1) + 0.6\na = limb ? above(i, 0.5)*below(i, 38.5) : above(j, 0.5)*below(j, 3.5)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 240,
+      "smooth": 0,
+      "thickness": 10,
+      "blend": "max",
+      "mirror": "x",
+      "color": "palette(0.8333)",
+      "alpha": 1,
+      "point": "limb = i < 40 ? 1 : 0\nn1 = floor((i - 40)/5)\nj = limb ? i : mod(i - 40, 5)\ns = limb ? clamp((i - 1)/37, 0, 1) : (n1 + 0.5 + 0.7*noise(n1*3.3, 2 + 5))/41\ngrow = 0.86 + 0.14*min(e2, 1.4)/1.4\nlash = 0.045*e2*e2*s*sin(s*7 - ph*4 + 2)\nbx = 0.0 + 1.74*s*grow\nby = 0.0 + 0.02*pow(s, 1) + 0.09*sin(s*9.6 + 4.2) + lash\ndirx = 1.74\ndiry = 0.02*1*pow(max(s, 0.03), 0.00) + 0.864*cos(s*9.6 + 4.2)\ndl = length(dirx, diry)\ndirx = dirx/dl\ndiry = diry/dl\nown = noise(n1*7.7 + 3, 2*5 + 11)\nbig = 0.4 + 1.5*own*own*own*2\nside = mod(n1, 2)*2 - 1\nstab = big*(0.05 + 0.13*pow(e2, 1.6))*(1 - 0.5*s)\nv1 = clamp(j - 1, 0, 2)/2\nlean = 0.1 + 0.9*fract(own*7) + 0.7*v1\nreach = limb ? 0 : stab*v1\nx = (bx + reach*(dirx*lean - diry*side))*aspect/1.78\ny = by + reach*(diry*lean + dirx*side)\ngirth = 13*(1 - 0.8*s)*(0.75 + 0.35*e2)\nsize = limb ? girth + 1.5 : (0.55*girth + 4)*(1 - v1) + 0.6\na = limb ? above(i, 0.5)*below(i, 38.5) : above(j, 0.5)*below(j, 3.5)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 240,
+      "smooth": 0,
+      "thickness": 10,
+      "blend": "max",
+      "mirror": "x",
+      "color": "palette(0.8333)",
+      "alpha": 1,
+      "point": "limb = i < 40 ? 1 : 0\nn1 = floor((i - 40)/5)\nj = limb ? i : mod(i - 40, 5)\ns = limb ? clamp((i - 1)/37, 0, 1) : (n1 + 0.5 + 0.7*noise(n1*3.3, 3 + 5))/41\ngrow = 0.86 + 0.14*min(e3, 1.4)/1.4\nlash = 0.045*e3*e3*s*sin(s*7 - ph*4 + 3)\nbx = 0.0 + 0.8*s*grow\nby = 0.12 + 0.86*pow(s, 0.75) + 0.05*sin(s*10.9 + 6.3) + lash\ndirx = 0.8\ndiry = 0.86*0.75*pow(max(s, 0.03), -0.25) + 0.545*cos(s*10.9 + 6.3)\ndl = length(dirx, diry)\ndirx = dirx/dl\ndiry = diry/dl\nown = noise(n1*7.7 + 3, 3*5 + 11)\nbig = 0.4 + 1.5*own*own*own*2\nside = mod(n1, 2)*2 - 1\nstab = big*(0.05 + 0.13*pow(e3, 1.6))*(1 - 0.5*s)\nv1 = clamp(j - 1, 0, 2)/2\nlean = 0.1 + 0.9*fract(own*7) + 0.7*v1\nreach = limb ? 0 : stab*v1\nx = (bx + reach*(dirx*lean - diry*side))*aspect/1.78\ny = by + reach*(diry*lean + dirx*side)\ngirth = 11*(1 - 0.8*s)*(0.75 + 0.35*e3)\nsize = limb ? girth + 1.5 : (0.55*girth + 4)*(1 - v1) + 0.6\na = limb ? above(i, 0.5)*below(i, 38.5) : above(j, 0.5)*below(j, 3.5)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 240,
+      "smooth": 0,
+      "thickness": 10,
+      "blend": "max",
+      "mirror": "x",
+      "color": "palette(0.8333)",
+      "alpha": 1,
+      "point": "limb = i < 40 ? 1 : 0\nn1 = floor((i - 40)/5)\nj = limb ? i : mod(i - 40, 5)\ns = limb ? clamp((i - 1)/37, 0, 1) : (n1 + 0.5 + 0.7*noise(n1*3.3, 4 + 5))/41\ngrow = 0.86 + 0.14*min(e4, 1.4)/1.4\nlash = 0.045*e4*e4*s*sin(s*7 - ph*4 + 4)\nbx = 0.0 + 0.76*s*grow\nby = -0.12 + -0.86*pow(s, 0.75) + 0.05*sin(s*12.2 + 8.4) + lash\ndirx = 0.76\ndiry = -0.86*0.75*pow(max(s, 0.03), -0.25) + 0.610*cos(s*12.2 + 8.4)\ndl = length(dirx, diry)\ndirx = dirx/dl\ndiry = diry/dl\nown = noise(n1*7.7 + 3, 4*5 + 11)\nbig = 0.4 + 1.5*own*own*own*2\nside = mod(n1, 2)*2 - 1\nstab = big*(0.05 + 0.13*pow(e4, 1.6))*(1 - 0.5*s)\nv1 = clamp(j - 1, 0, 2)/2\nlean = 0.1 + 0.9*fract(own*7) + 0.7*v1\nreach = limb ? 0 : stab*v1\nx = (bx + reach*(dirx*lean - diry*side))*aspect/1.78\ny = by + reach*(diry*lean + dirx*side)\ngirth = 11*(1 - 0.8*s)*(0.75 + 0.35*e4)\nsize = limb ? girth + 1.5 : (0.55*girth + 4)*(1 - v1) + 0.6\na = limb ? above(i, 0.5)*below(i, 38.5) : above(j, 0.5)*below(j, 3.5)"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 240,
+      "smooth": 0,
+      "thickness": 10,
+      "blend": "max",
+      "mirror": "x",
+      "color": "palette(0.8333)",
+      "alpha": 1,
+      "point": "limb = i < 40 ? 1 : 0\nn1 = floor((i - 40)/5)\nj = limb ? i : mod(i - 40, 5)\ns = limb ? clamp((i - 1)/37, 0, 1) : (n1 + 0.5 + 0.7*noise(n1*3.3, 5 + 5))/41\ngrow = 0.86 + 0.14*min(e5, 1.4)/1.4\nlash = 0.045*e5*e5*s*sin(s*7 - ph*4 + 5)\nbx = 0.35 + 1.35*s*grow\nby = 0.1 + -0.35*pow(s, 1.3) + 0.12*sin(s*13.5 + 10.5) + lash\ndirx = 1.35\ndiry = -0.35*1.3*pow(max(s, 0.03), 0.30) + 1.620*cos(s*13.5 + 10.5)\ndl = length(dirx, diry)\ndirx = dirx/dl\ndiry = diry/dl\nown = noise(n1*7.7 + 3, 5*5 + 11)\nbig = 0.4 + 1.5*own*own*own*2\nside = mod(n1, 2)*2 - 1\nstab = big*(0.05 + 0.13*pow(e5, 1.6))*(1 - 0.5*s)\nv1 = clamp(j - 1, 0, 2)/2\nlean = 0.1 + 0.9*fract(own*7) + 0.7*v1\nreach = limb ? 0 : stab*v1\nx = (bx + reach*(dirx*lean - diry*side))*aspect/1.78\ny = by + reach*(diry*lean + dirx*side)\ngirth = 8*(1 - 0.8*s)*(0.75 + 0.35*e5)\nsize = limb ? girth + 1.5 : (0.55*girth + 4)*(1 - v1) + 0.6\na = limb ? above(i, 0.5)*below(i, 38.5) : above(j, 0.5)*below(j, 3.5)"
+    }
+  ],
+  "post": {
+    "bloom": 0.35,
+    "bloomThreshold": 0.75,
+    "vignette": 0.55,
+    "grain": 0.1
+  },
+  "shade": "fog = noise(x*1.1 + ph*0.12 + 20, y*2 + 30)*0.6 + noise(x*3 - ph*0.1 + 50, y*4 + 60)*0.4\nbark = noise(floor(x*7)*3.7 + 40, 5)\ntx = abs(fract(x*7) - 0.5 + 0.12*sin(y*2 + bark*20) - 0.2*(bark - 0.5))\ntrunk = smoothstep(0.1 + 0.2*bark, 0.05 + 0.2*bark, tx)*step(0.42, bark)\ntx2 = abs(fract(x*15 + 0.3) - 0.5 + 0.1*sin(y*3 + x*4))\ntrunk2 = smoothstep(0.2, 0.12, tx2)*step(0.5, noise(floor(x*15 + 0.3)*2.3 + 90, 9))\nhalo = exp(-1.1*sqr(length(x/aspect*1.25, y*1.1)))*(0.7 + 0.5*low1)\nmist = halo*(0.35 + 1.1*fog)*(1 - 0.45*trunk2)*(1 - 0.75*trunk*(0.6 + 0.4*y))\nhide = 1 - smoothstep(0.02, 0.3, lum)\nr = r + hide*(mist*mix(kbr*2, kdr, mist) + 0.4*kbr)\ng = g + hide*(mist*mix(kbg*2, kdg, mist) + 0.4*kbg)\nb = b + hide*(mist*mix(kbb*2, kdb, mist) + 0.4*kbb)"
+}

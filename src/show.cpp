@@ -437,6 +437,10 @@ bool Show::mashup(double blend) {
         take(motion, parts.motion);
         take(drawn, parts.drawn);
         take(look, parts.look);
+        // Many shades paint with what their own preset's code works out, on
+        // layers that are only their canvas: without it Umbra is a blank
+        // plate and others are black. So a shade stays with its layers.
+        take(drawn, {"shade"});
         take(back, parts.back);
         // How much light builds up, how bright it comes out and whether it
         // is colored by brightness go with what is drawn: each preset sets
@@ -462,6 +466,12 @@ bool Show::mashup(double blend) {
         // Pixel code that sets the decay itself would bring the lender's
         // fade back with its motion, so such a preset lends no motion.
         if (compiled.pixel.assigns(compiled.vars.find("decay")))
+            continue;
+        // A slow fade under a fast zoom outward gathers light until the
+        // picture is one bright wash. Of 168 mash-ups measured, those
+        // that burned this way were over 1.02 and none of the 143 normal
+        // ones was; at 1.01 four of those would go too.
+        if (presets::trailGain(compiled) > 1.02)
             continue;
         adopt(json, name, true, blend, false);
         setMashupParts({all[motionIndex].name, all[layersIndex].name, all[lookIndex].name, all[backIndex].name});

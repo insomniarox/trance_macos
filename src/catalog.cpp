@@ -135,7 +135,7 @@ QString Catalog::save(const QJsonObject &preset, const QString &replacing, QStri
     const int was = replacing.isEmpty() ? -1 : m_library.indexOf(replacing);
     const QString wasPath = was >= 0 ? QFileInfo(m_library.presets()[was].path).absoluteFilePath() : QString();
     m_model.beginRefill();
-    const QString path = m_library.save(preset, error);
+    const QString path = m_library.save(preset, error, wasPath);
     if (!path.isEmpty() && was >= 0 && QFileInfo(path).absoluteFilePath() != wasPath) {
         QString removing;
         if (m_library.remove(replacing, &removing))

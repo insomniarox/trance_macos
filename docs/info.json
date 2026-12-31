@@ -983,6 +983,14 @@
             "name": "Accretion"
         },
         {
+            "family": "orange",
+            "features": [
+                "wireframe",
+                "ranges"
+            ],
+            "name": "Acid Line"
+        },
+        {
             "family": "many",
             "features": [
                 "wave",
@@ -1028,6 +1036,23 @@
             "name": "Agate Prism"
         },
         {
+            "family": "violet",
+            "features": [
+                "wave",
+                "shape",
+                "ranges"
+            ],
+            "name": "Amethyst Caustics"
+        },
+        {
+            "family": "gray",
+            "features": [
+                "shape",
+                "ranges"
+            ],
+            "name": "Anamorphic Accordion"
+        },
+        {
             "family": "gray",
             "features": [
                 "shape"
@@ -1037,13 +1062,23 @@
         {
             "family": "gray",
             "features": [
-                "wave",
                 "shape",
                 "wireframe",
                 "particles",
                 "ranges"
             ],
             "name": "Apogee"
+        },
+        {
+            "family": "many",
+            "features": [
+                "shape",
+                "wireframe",
+                "particles",
+                "ranges",
+                "stages"
+            ],
+            "name": "Arcology Skywell"
         },
         {
             "family": "orange",
@@ -1056,11 +1091,37 @@
             "name": "Ashfall"
         },
         {
+            "family": "blue",
+            "features": [
+                "wave",
+                "bars",
+                "shape",
+                "terrain",
+                "wireframe",
+                "mesh",
+                "particles",
+                "ranges"
+            ],
+            "name": "Astral Orrery"
+        },
+        {
             "family": "many",
             "features": [
                 "wave"
             ],
             "name": "Aurora"
+        },
+        {
+            "family": "orange",
+            "features": [
+                "wave",
+                "shape",
+                "wireframe",
+                "mesh",
+                "particles",
+                "ranges"
+            ],
+            "name": "Basalt Canyon"
         },
         {
             "family": "blue",
@@ -1069,6 +1130,15 @@
                 "particles"
             ],
             "name": "Bathysphere"
+        },
+        {
+            "family": "orange",
+            "features": [
+                "shape",
+                "ranges",
+                "stages"
+            ],
+            "name": "Bauhaus Kinetic Tiles"
         },
         {
             "family": "red",
@@ -1088,6 +1158,16 @@
             "name": "Binary"
         },
         {
+            "family": "red",
+            "features": [
+                "wireframe",
+                "particles",
+                "ranges",
+                "stages"
+            ],
+            "name": "Black-ICE Firewall"
+        },
+        {
             "family": "many",
             "features": [
                 "wave",
@@ -1096,6 +1176,15 @@
                 "ranges"
             ],
             "name": "Bleached Reef"
+        },
+        {
+            "family": "gray",
+            "features": [
+                "particles",
+                "ranges",
+                "stages"
+            ],
+            "name": "Blizzard"
         },
         {
             "family": "blue",
@@ -1114,6 +1203,15 @@
             "name": "Borehole"
         },
         {
+            "family": "gray",
+            "features": [
+                "wave",
+                "particles",
+                "ranges"
+            ],
+            "name": "Bramble"
+        },
+        {
             "family": "green",
             "features": [
                 "wireframe",
@@ -1123,6 +1221,23 @@
             "name": "Breath"
         },
         {
+            "family": "orange",
+            "features": [
+                "shape",
+                "ranges"
+            ],
+            "name": "Bulkheads"
+        },
+        {
+            "family": "green",
+            "features": [
+                "wave",
+                "shape",
+                "ranges"
+            ],
+            "name": "Caliper Fan"
+        },
+        {
             "family": "many",
             "features": [
                 "particles",
@@ -1130,6 +1245,16 @@
                 "ranges"
             ],
             "name": "Canopy"
+        },
+        {
+            "family": "many",
+            "features": [
+                "bars",
+                "shape",
+                "particles",
+                "ranges"
+            ],
+            "name": "Cathedral Glass"
         },
         {
             "family": "orange",
@@ -1167,6 +1292,15 @@
         {
             "family": "many",
             "features": [
+                "wave",
+                "bars",
+                "ranges"
+            ],
+            "name": "Chrome Tide"
+        },
+        {
+            "family": "many",
+            "features": [
                 "particles",
                 "ranges",
                 "stages"
@@ -1190,6 +1324,18 @@
             "name": "Chrono Cathedral"
         },
         {
+            "family": "many",
+            "features": [
+                "wave",
+                "bars",
+                "shape",
+                "mesh",
+                "particles",
+                "ranges"
+            ],
+            "name": "Chronometer"
+        },
+        {
             "family": "green",
             "features": [
                 "wave",
@@ -1198,6 +1344,14 @@
                 "ranges"
             ],
             "name": "Cicada"
+        },
+        {
+            "family": "many",
+            "features": [
+                "shape",
+                "ranges"
+            ],
+            "name": "Clock Glass"
         },
         {
             "family": "orange",
@@ -1303,6 +1457,35 @@
             "name": "Counterpoint"
         },
         {
+            "family": "many",
+            "features": [
+                "wave",
+                "shape",
+                "particles",
+                "ranges"
+            ],
+            "name": "Counterspell"
+        },
+        {
+            "family": "red",
+            "features": [
+                "shape",
+                "particles",
+                "ranges"
+            ],
+            "name": "Crimson Pendula"
+        },
+        {
+            "family": "many",
+            "features": [
+                "shape",
+                "mesh",
+                "particles",
+                "stages"
+            ],
+            "name": "Crossed Orbits"
+        },
+        {
             "family": "gray",
             "features": [
                 "wave",
@@ -1347,6 +1530,15 @@
                 "wireframe"
             ],
             "name": "Curtain"
+        },
+        {
+            "family": "many",
+            "features": [
+                "shape",
+                "ranges",
+                "stages"
+            ],
+            "name": "Cut Glass"
         },
         {
             "family": "blue",
@@ -1532,6 +1724,17 @@
             "name": "Ferrofluid"
         },
         {
+            "family": "orange",
+            "features": [
+                "shape",
+                "wireframe",
+                "particles",
+                "ranges",
+                "stages"
+            ],
+            "name": "Fire Basket"
+        },
+        {
             "family": "many",
             "features": [
                 "particles"
@@ -1565,6 +1768,24 @@
         {
             "family": "many",
             "features": [
+                "ranges"
+            ],
+            "name": "Foam Party"
+        },
+        {
+            "family": "green",
+            "features": [
+                "shape",
+                "wireframe",
+                "particles",
+                "ranges",
+                "stages"
+            ],
+            "name": "Foxfire"
+        },
+        {
+            "family": "many",
+            "features": [
                 "wave",
                 "shape"
             ],
@@ -1586,6 +1807,15 @@
                 "particles"
             ],
             "name": "Galaxy"
+        },
+        {
+            "family": "many",
+            "features": [
+                "wave",
+                "particles",
+                "ranges"
+            ],
+            "name": "Gamut"
         },
         {
             "family": "red",
@@ -1630,6 +1860,14 @@
             "name": "Gimbal"
         },
         {
+            "family": "green",
+            "features": [
+                "shape",
+                "ranges"
+            ],
+            "name": "Girih"
+        },
+        {
             "family": "red",
             "features": [
                 "wave",
@@ -1638,6 +1876,15 @@
                 "ranges"
             ],
             "name": "Glass Harp"
+        },
+        {
+            "family": "many",
+            "features": [
+                "wave",
+                "ranges",
+                "stages"
+            ],
+            "name": "Glitch"
         },
         {
             "family": "many",
@@ -1719,6 +1966,13 @@
             "name": "Gyroscope"
         },
         {
+            "family": "gray",
+            "features": [
+                "shape"
+            ],
+            "name": "Halftone"
+        },
+        {
             "family": "many",
             "features": [
                 "wave"
@@ -1740,6 +1994,16 @@
                 "ranges"
             ],
             "name": "Hanami"
+        },
+        {
+            "family": "violet",
+            "features": [
+                "wave",
+                "particles",
+                "ranges",
+                "stages"
+            ],
+            "name": "Harmonograph"
         },
         {
             "family": "red",
@@ -1796,6 +2060,17 @@
             "name": "Horizon"
         },
         {
+            "family": "red",
+            "features": [
+                "wireframe",
+                "mesh",
+                "particles",
+                "ranges",
+                "stages"
+            ],
+            "name": "Hyperbolic Portal"
+        },
+        {
             "family": "blue",
             "features": [
                 "particles"
@@ -1840,6 +2115,15 @@
                 "ranges"
             ],
             "name": "Interstate"
+        },
+        {
+            "family": "gray",
+            "features": [
+                "shape",
+                "ranges",
+                "stages"
+            ],
+            "name": "Iris Lattice"
         },
         {
             "family": "green",
@@ -1938,6 +2222,15 @@
             "family": "many",
             "features": [
                 "wave",
+                "vectors",
+                "ranges"
+            ],
+            "name": "Lacquer Tide"
+        },
+        {
+            "family": "many",
+            "features": [
+                "wave",
                 "bars",
                 "shape",
                 "terrain",
@@ -1995,6 +2288,15 @@
                 "ranges"
             ],
             "name": "Lido"
+        },
+        {
+            "family": "many",
+            "features": [
+                "wave",
+                "particles",
+                "ranges"
+            ],
+            "name": "Litmus"
         },
         {
             "family": "violet",
@@ -2091,18 +2393,6 @@
             "features": [
                 "wave",
                 "shape",
-                "wireframe",
-                "particles",
-                "ranges",
-                "stages"
-            ],
-            "name": "Matins"
-        },
-        {
-            "family": "many",
-            "features": [
-                "wave",
-                "shape",
                 "wireframe"
             ],
             "name": "Midnight Run"
@@ -2172,12 +2462,33 @@
             "name": "Monolith"
         },
         {
+            "family": "red",
+            "features": [
+                "wave",
+                "particles",
+                "ranges",
+                "stages"
+            ],
+            "name": "Monowire"
+        },
+        {
             "family": "many",
             "features": [
                 "wireframe",
                 "ranges"
             ],
             "name": "Moons"
+        },
+        {
+            "family": "many",
+            "features": [
+                "shape",
+                "mesh",
+                "particles",
+                "ranges",
+                "stages"
+            ],
+            "name": "Morning Star"
         },
         {
             "family": "violet",
@@ -2276,6 +2587,18 @@
             "name": "Night Vision"
         },
         {
+            "family": "blue",
+            "features": [
+                "wave",
+                "shape",
+                "mesh",
+                "particles",
+                "ranges",
+                "stages"
+            ],
+            "name": "Noctiluca"
+        },
+        {
             "family": "many",
             "features": [
                 "wave",
@@ -2293,14 +2616,19 @@
         {
             "family": "many",
             "features": [
-                "wave",
                 "shape",
-                "mesh",
-                "particles",
-                "vectors",
                 "stages"
             ],
-            "name": "On the Rocks"
+            "name": "Oil Film"
+        },
+        {
+            "family": "violet",
+            "features": [
+                "shape",
+                "vectors",
+                "ranges"
+            ],
+            "name": "Orchid Tile"
         },
         {
             "family": "many",
@@ -2317,6 +2645,16 @@
                 "ranges"
             ],
             "name": "Orrery"
+        },
+        {
+            "family": "green",
+            "features": [
+                "wave",
+                "shape",
+                "particles",
+                "ranges"
+            ],
+            "name": "Oscillating Chain"
         },
         {
             "family": "theme",
@@ -2410,12 +2748,63 @@
             "name": "Pendulum"
         },
         {
+            "family": "violet",
+            "features": [
+                "wave",
+                "particles",
+                "ranges",
+                "stages"
+            ],
+            "name": "Perseids"
+        },
+        {
+            "family": "red",
+            "features": [
+                "wave",
+                "ranges"
+            ],
+            "name": "Photon Ring"
+        },
+        {
+            "family": "green",
+            "features": [
+                "shape",
+                "particles"
+            ],
+            "name": "Phyllotaxis Bloom"
+        },
+        {
+            "family": "theme",
+            "features": [
+                "shape",
+                "particles",
+                "ranges"
+            ],
+            "name": "Pinball Ricochet"
+        },
+        {
+            "family": "gray",
+            "features": [
+                "shape",
+                "ranges"
+            ],
+            "name": "Pinch Lattice"
+        },
+        {
             "family": "gray",
             "features": [
                 "wave",
                 "shape"
             ],
             "name": "Pinhole"
+        },
+        {
+            "family": "many",
+            "features": [
+                "wave",
+                "ranges"
+            ],
+            "name": "Pinstripe"
         },
         {
             "family": "violet",
@@ -2485,6 +2874,27 @@
             "name": "Pollinator"
         },
         {
+            "family": "many",
+            "features": [
+                "wave",
+                "particles",
+                "ranges",
+                "stages"
+            ],
+            "name": "Power Chord"
+        },
+        {
+            "family": "many",
+            "features": [
+                "wave",
+                "shape",
+                "wireframe",
+                "particles",
+                "ranges"
+            ],
+            "name": "Prism Cathedral"
+        },
+        {
             "family": "theme",
             "features": [
                 "wave",
@@ -2547,6 +2957,13 @@
             "name": "Quicksilver Vein"
         },
         {
+            "family": "red",
+            "features": [
+                "ranges"
+            ],
+            "name": "Quilt"
+        },
+        {
             "family": "green",
             "features": [
                 "wave",
@@ -2558,6 +2975,17 @@
                 "stages"
             ],
             "name": "Radar"
+        },
+        {
+            "family": "green",
+            "features": [
+                "shape",
+                "mesh",
+                "particles",
+                "ranges",
+                "stages"
+            ],
+            "name": "Radiolarian"
         },
         {
             "family": "theme",
@@ -2611,6 +3039,16 @@
         {
             "family": "many",
             "features": [
+                "wave",
+                "bars",
+                "ranges",
+                "stages"
+            ],
+            "name": "Ribbon Weave"
+        },
+        {
+            "family": "many",
+            "features": [
                 "wireframe"
             ],
             "name": "Ribbon"
@@ -2621,6 +3059,27 @@
                 "terrain"
             ],
             "name": "Ridgeline"
+        },
+        {
+            "family": "red",
+            "features": [
+                "shape",
+                "wireframe",
+                "mesh",
+                "particles",
+                "stages"
+            ],
+            "name": "Ring Bearer"
+        },
+        {
+            "family": "orange",
+            "features": [
+                "shape",
+                "mesh",
+                "particles",
+                "stages"
+            ],
+            "name": "Ringfall"
         },
         {
             "family": "blue",
@@ -2668,6 +3127,14 @@
             "name": "Rosette"
         },
         {
+            "family": "theme",
+            "features": [
+                "shape",
+                "ranges"
+            ],
+            "name": "Saddle Web"
+        },
+        {
             "family": "gray",
             "features": [
                 "terrain",
@@ -2700,6 +3167,14 @@
         {
             "family": "many",
             "features": [
+                "ranges",
+                "stages"
+            ],
+            "name": "Shadow Mask"
+        },
+        {
+            "family": "many",
+            "features": [
                 "shape"
             ],
             "name": "Shag"
@@ -2713,6 +3188,15 @@
                 "ranges"
             ],
             "name": "Shoal"
+        },
+        {
+            "family": "many",
+            "features": [
+                "particles",
+                "ranges",
+                "stages"
+            ],
+            "name": "Showstopper"
         },
         {
             "family": "theme",
@@ -2769,11 +3253,46 @@
             "name": "Skyline"
         },
         {
+            "family": "blue",
+            "features": [
+                "particles",
+                "ranges",
+                "stages"
+            ],
+            "name": "Slime Mold"
+        },
+        {
+            "family": "gray",
+            "features": [
+                "shape",
+                "ranges"
+            ],
+            "name": "Slinky Coils"
+        },
+        {
+            "family": "many",
+            "features": [
+                "wave",
+                "shape",
+                "ranges"
+            ],
+            "name": "Slit Scan"
+        },
+        {
             "family": "orange",
             "features": [
                 "mesh"
             ],
             "name": "Smoke Ring"
+        },
+        {
+            "family": "many",
+            "features": [
+                "particles",
+                "ranges",
+                "stages"
+            ],
+            "name": "Snare Roll"
         },
         {
             "family": "blue",
@@ -2792,6 +3311,17 @@
                 "particles"
             ],
             "name": "Snow Globe"
+        },
+        {
+            "family": "many",
+            "features": [
+                "wave",
+                "shape",
+                "wireframe",
+                "particles",
+                "ranges"
+            ],
+            "name": "Solstice Horizon"
         },
         {
             "family": "blue",
@@ -2861,6 +3391,17 @@
             "name": "Starwake"
         },
         {
+            "family": "violet",
+            "features": [
+                "wave",
+                "shape",
+                "particles",
+                "ranges",
+                "stages"
+            ],
+            "name": "Static"
+        },
+        {
             "family": "green",
             "features": [
                 "wireframe"
@@ -2875,6 +3416,15 @@
                 "ranges"
             ],
             "name": "Strata"
+        },
+        {
+            "family": "violet",
+            "features": [
+                "wave",
+                "particles",
+                "ranges"
+            ],
+            "name": "String Art"
         },
         {
             "family": "red",
@@ -2904,6 +3454,15 @@
             "name": "Sunburst"
         },
         {
+            "family": "many",
+            "features": [
+                "particles",
+                "ranges",
+                "stages"
+            ],
+            "name": "Supersaw"
+        },
+        {
             "family": "red",
             "features": [
                 "wave",
@@ -2926,6 +3485,16 @@
                 "stages"
             ],
             "name": "Synth Road"
+        },
+        {
+            "family": "many",
+            "features": [
+                "wave",
+                "shape",
+                "wireframe",
+                "ranges"
+            ],
+            "name": "Synthwave Horizon"
         },
         {
             "family": "many",
@@ -2954,6 +3523,23 @@
             "name": "Tatting"
         },
         {
+            "family": "theme",
+            "features": [
+                "shape",
+                "particles",
+                "ranges"
+            ],
+            "name": "Telescoping Arches"
+        },
+        {
+            "family": "green",
+            "features": [
+                "shape",
+                "ranges"
+            ],
+            "name": "Terrace Drift"
+        },
+        {
             "family": "red",
             "features": [
                 "wireframe",
@@ -2968,6 +3554,23 @@
                 "mesh"
             ],
             "name": "Tesseract"
+        },
+        {
+            "family": "red",
+            "features": [
+                "shape",
+                "ranges",
+                "stages"
+            ],
+            "name": "Thermochrome"
+        },
+        {
+            "family": "red",
+            "features": [
+                "ranges",
+                "stages"
+            ],
+            "name": "Thinking Ocean"
         },
         {
             "family": "blue",
@@ -2990,6 +3593,14 @@
             "name": "Tidal Flats"
         },
         {
+            "family": "gray",
+            "features": [
+                "shape",
+                "ranges"
+            ],
+            "name": "Tidal Rings"
+        },
+        {
             "family": "blue",
             "features": [
                 "wireframe"
@@ -3005,6 +3616,16 @@
             "name": "Tidewater"
         },
         {
+            "family": "red",
+            "features": [
+                "shape",
+                "wireframe",
+                "particles",
+                "stages"
+            ],
+            "name": "Tilted Galaxy"
+        },
+        {
             "family": "many",
             "features": [
                 "wireframe",
@@ -3016,12 +3637,49 @@
         {
             "family": "many",
             "features": [
+                "shape",
+                "wireframe",
+                "particles",
+                "stages"
+            ],
+            "name": "Toboggan"
+        },
+        {
+            "family": "many",
+            "features": [
                 "wave",
                 "shape",
                 "particles",
                 "vectors"
             ],
             "name": "Torrent"
+        },
+        {
+            "family": "many",
+            "features": [
+                "shape",
+                "ranges",
+                "stages"
+            ],
+            "name": "Torsion"
+        },
+        {
+            "family": "many",
+            "features": [
+                "wave",
+                "particles",
+                "ranges"
+            ],
+            "name": "Trade Winds"
+        },
+        {
+            "family": "blue",
+            "features": [
+                "wave",
+                "ranges",
+                "stages"
+            ],
+            "name": "Trampoline"
         },
         {
             "family": "many",
@@ -3048,6 +3706,14 @@
                 "particles"
             ],
             "name": "Twister"
+        },
+        {
+            "family": "gray",
+            "features": [
+                "shape",
+                "ranges"
+            ],
+            "name": "Umbra"
         },
         {
             "family": "many",
@@ -3179,6 +3845,22 @@
                 "particles"
             ],
             "name": "Whitecaps"
+        },
+        {
+            "family": "many",
+            "features": [
+                "ranges",
+                "stages"
+            ],
+            "name": "Whorl"
+        },
+        {
+            "family": "many",
+            "features": [
+                "wave",
+                "ranges"
+            ],
+            "name": "Wildstyle"
         },
         {
             "family": "blue",
@@ -3576,6 +4258,9 @@
             "noise",
             "length",
             "tri",
+            "palette_r",
+            "palette_g",
+            "palette_b",
             "choose"
         ],
         "layers": {
@@ -4132,6 +4817,7 @@
                         "point",
                         "wave",
                         "bars",
+                        "shape",
                         "edges",
                         "screen"
                     ],
@@ -4315,6 +5001,66 @@
                     "def": 0,
                     "key": "streak",
                     "max": 0.5,
+                    "min": 0,
+                    "options": [
+                    ],
+                    "text": "",
+                    "type": "number"
+                },
+                {
+                    "def": 0,
+                    "key": "depth",
+                    "max": 4,
+                    "min": 0,
+                    "options": [
+                    ],
+                    "text": "",
+                    "type": "number"
+                },
+                {
+                    "def": 0,
+                    "key": "yaw",
+                    "max": 3.1416,
+                    "min": -3.1416,
+                    "options": [
+                    ],
+                    "text": "",
+                    "type": "number"
+                },
+                {
+                    "def": 0,
+                    "key": "pitch",
+                    "max": 1.5708,
+                    "min": -1.5708,
+                    "options": [
+                    ],
+                    "text": "",
+                    "type": "number"
+                },
+                {
+                    "def": 0,
+                    "key": "roll",
+                    "max": 3.1416,
+                    "min": -3.1416,
+                    "options": [
+                    ],
+                    "text": "",
+                    "type": "number"
+                },
+                {
+                    "def": 3,
+                    "key": "distance",
+                    "max": 20,
+                    "min": 0.5,
+                    "options": [
+                    ],
+                    "text": "",
+                    "type": "number"
+                },
+                {
+                    "def": 0.5,
+                    "key": "fog",
+                    "max": 1,
                     "min": 0,
                     "options": [
                     ],
@@ -5739,6 +6485,7 @@
         "ink",
         "light",
         "melt",
-        "ripples"
+        "ripples",
+        "gather"
     ]
 }

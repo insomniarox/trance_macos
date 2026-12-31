@@ -101,6 +101,22 @@ QStringList playersWindowsLists() {
 } // namespace
 #endif
 
+// Beats are noted once a frame, so each is up to a frame late.
+void TranceTests::tempoIsWithinABeat()
+{
+    for (const double bpm : {90.0, 120.0, 128.0, 140.0, 174.0}) {
+        QList<qint64> beats;
+        for (int i = 0; i < 9; ++i)
+            beats << qint64(std::ceil(i * 60000 / bpm / (1000.0 / 60)) * (1000.0 / 60));
+        QVERIFY2(std::abs(AudioInput::tempoOf(beats) - bpm) < 1.5,
+                 qPrintable(QString("%1 for %2").arg(AudioInput::tempoOf(beats)).arg(bpm)));
+        // One missed throws it no further.
+        beats.removeAt(4);
+        QVERIFY(std::abs(AudioInput::tempoOf(beats) - bpm) < 2);
+    }
+    QCOMPARE(AudioInput::tempoOf({0, 500, 1000, 1500}), 0.0);
+}
+
 void TranceTests::analyzerHearsTheBeat()
 {
     Analyzer analyzer;

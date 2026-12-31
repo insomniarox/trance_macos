@@ -1,0 +1,70 @@
+{
+  "name": "Telescoping Arches",
+  "author": "Trance",
+  "description": "Six continuous rows of arched vaulting span the screen in the desktop theme colors, with every arch sharing its fixed feet with its neighbors. Each row belongs to one frequency range from sub at the bottom to air at the top, lifting its arch height steeply upward when loud while gentle upward feedback trails crisp vaulted echoes. The diamonds at the feet stay where they are and send sparks up, most from the loudest row.",
+  "palette": "theme",
+  "init": "ta_hit = 0\nta_pal = 0.06\nsub_s = 0.5\nlow_s = 0.5\nlm_s = 0.5\nhm_s = 0.5\npr_s = 0.5\nair_s = 0.5",
+  "frame": "idle = idle + (below(vol_att, 0.05) - idle)*min(1, dt*(vol_att < 0.05 ? 1.2 : 8))\nsub_s = min(sub_att, 2) + idle*(0.45 + 0.45*sin(time*0.9))\nlow_s = min(low_att, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 1.05))\nlm_s = min(lowmid_att, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 2.1))\nhm_s = min(highmid_att, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 3.15))\npr_s = min(presence_att, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 4.2))\nair_s = min(air_att, 2) + idle*(0.45 + 0.45*sin(time*0.9 - 5.25))\nta_hit = max(ta_hit*exp(-dt*7.0), above(beat, 0.84))\nta_pal = fract(ta_pal + dt*(0.005 + 0.008*air_s))",
+  "feedback": {
+    "dy": "0.0022 + 0.0040*ta_hit",
+    "decay": 0.84,
+    "blur": 0.03,
+    "drain": 0.002,
+    "edge": "black"
+  },
+  "layers": [
+    {
+      "type": "shape",
+      "sides": 4,
+      "instances": 30,
+      "blend": "max",
+      "alpha": 0,
+      "alpha2": 0,
+      "border": "palette(ta_pal + 0.82)",
+      "borderAlpha": "(0.88)*(0.74 + 0.26*min(dt*60, 1))",
+      "borderWidth": "2.4 + 1.2*min(air, 2)",
+      "code": "rid = int(n/5)\ncol = mod(n, 5)\ny_base = ((rid + 0.5)/6*2 - 1)*0.90 - 0.14\nx = -aspect + col*(aspect*0.5)\ny = y_base\nradius = 0.044\nangle = 0.7854\nv = choose(rid, sub_s, low_s, lm_s, hm_s, pr_s, air_s)"
+    },
+    {
+      "type": "particles",
+      "emit": "shape",
+      "count": 900,
+      "rate": "135 + 235*min(vol_att, 2) + 500*ta_hit",
+      "speed": "0.42 + 0.35*ta_hit",
+      "angle": 1.5708,
+      "spread": 1.7,
+      "gravity": -0.05,
+      "drag": 0.5,
+      "life": 1.7,
+      "size": 7,
+      "streak": 0.05,
+      "blend": "max",
+      "alpha": 1,
+      "color": "rgb(0.35 + 0.65*r, 0.35 + 0.65*g, 0.35 + 0.65*b)"
+    },
+    {
+      "type": "shape",
+      "sides": 12,
+      "instances": 288,
+      "blend": "max",
+      "alpha": 0,
+      "alpha2": 0,
+      "border": "palette(ta_pal + 0.24 + 0.62*t)",
+      "borderAlpha": "(0.94)*(0.74 + 0.26*min(dt*60, 1))",
+      "borderWidth": "2.2 + 1.4*min(presence, 2)",
+      "code": "rid = int(n/48)\nk = mod(n, 48)\naid = int(k/12)\nu = mod(k, 12)/11\nlv = choose(rid, sub_s, low_s, lm_s, hm_s, pr_s, air_s)\ny_base = ((rid + 0.5)/6*2 - 1)*0.90 - 0.14\narch_h = 0.10 + 0.34*lv + 0.07*ta_hit\nx = -aspect + (aid + u)*(aspect*0.5)\ny = y_base + arch_h*sin(u*3.14159)\nradius = 0.038\nangle = 0"
+    }
+  ],
+  "background": {
+    "style": "gradient",
+    "intensity": "0.10 + 0.06*sub_s",
+    "tint": "ta_pal",
+    "spread": 0.26
+  },
+  "post": {
+    "bloom": "0.40 + 0.20*ta_hit",
+    "bloomThreshold": 0.64,
+    "contrast": 1.14,
+    "vignette": 0.36
+  }
+}

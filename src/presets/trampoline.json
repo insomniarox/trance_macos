@@ -1,0 +1,51 @@
+{
+  "name": "Trampoline",
+  "author": "Trance",
+  "description": "A net of light stretched across the whole screen in six strips, the rumble at the foot and the cymbals at the top. Each strip has its own color and hums, thickens and lights up only when its own range sounds. As the music builds, something draws the net in toward one point, tighter and tighter, until a hard beat lets go and it rings outward from there.",
+  "palette": "biolume",
+  "init": "charge = 0.4\npx = 0.3\npy = 0.1\nring = 9",
+  "frame": "charge = min(charge + dt*(0.02 + 0.09*min(vol_att, 2)), 1)\ngo = above(beat, 0.8)*above(charge, 0.999)\ncharge = go > 0.5 ? 0 : charge\nhit = go > 0.5 ? 1 : hit*exp(-dt*2.4)\nsx0 = go > 0.5 ? px : sx0\nsy0 = go > 0.5 ? py : sy0\npx = go > 0.5 ? (rand()*2 - 1)*aspect*0.6 : px\npy = go > 0.5 ? (rand()*2 - 1)*0.55 : py\nring = go > 0.5 ? 0 : ring + dt\nswing = 0.34*exp(-ring*0.9)\npull = pull + (0.75*charge*charge - pull)*min(1, dt*(4 + 12*hit))\ne0 = e0 + (min(sub, 2.2) - e0)*min(1, dt*(min(sub, 2.2) > e0 ? 40 : 8))\ne1 = e1 + (min(low, 2.2) - e1)*min(1, dt*(min(low, 2.2) > e1 ? 40 : 8))\ne2 = e2 + (min(lowmid, 2.2) - e2)*min(1, dt*(min(lowmid, 2.2) > e2 ? 40 : 8))\ne3 = e3 + (min(highmid, 2.2) - e3)*min(1, dt*(min(highmid, 2.2) > e3 ? 40 : 8))\ne4 = e4 + (min(presence, 2.2) - e4)*min(1, dt*(min(presence, 2.2) > e4 ? 40 : 8))\ne5 = e5 + (min(air, 2.2) - e5)*min(1, dt*(min(air, 2.2) > e5 ? 40 : 8))",
+  "feedback": {
+    "rippleFlow": "0.008 + 0.006*min(low_att, 2)",
+    "edge": "mirror",
+    "decay": 0.8,
+    "blur": 0.08,
+    "drain": 0.002
+  },
+  "background": {
+    "style": "gradient",
+    "intensity": 0.14,
+    "tint": 0.15,
+    "spread": 0.3
+  },
+  "layers": [
+    {
+      "type": "wave",
+      "source": "mix",
+      "shape": "custom",
+      "samples": 504,
+      "thickness": 2.3,
+      "blend": "max",
+      "alpha": 0.95,
+      "color": "palette(0.42 + 0.085*floor(floor(i/28)/3))",
+      "point": "k = floor(i/28)\nj = i - k*28\nu = clamp((j - 1)/25, 0, 1)\nbx = (u*2 - 1)*aspect\nstrip = floor(k/3)\nby = (strip - 2.5)*0.335 + (k - strip*3 - 1)*0.075\nheard = choose(strip, e0, e1, e2, e3, e4, e5)\nhum = 0.008 + 0.06*heard*heard\npin = (1 - sqr(bx/aspect))*(1 - sqr(by))\nnear = pull*exp(-(sqr(bx - px) + sqr(by - py))*3)*pin\nfar = length(bx - sx0, by - sy0)\nwave = swing*exp(-far*0.9)*sin(far*10 - ring*11)*pin*above(ring*1.1 + 0.15, far)\nx = bx + (px - bx)*near + (bx - sx0)*wave*0.5\ny = by + (py - by)*near + (by - sy0)*wave*0.5 + hum*v*pin + wave*0.5\na = a*above(j, 0.5)*below(j, 26.5)*(0.25 + 0.5*heard + 0.6*near + 2*abs(wave))\nsize = size*(0.45 + 1.3*heard + near + 3*abs(wave))"
+    },
+    {
+      "type": "wave",
+      "source": "mix",
+      "shape": "custom",
+      "samples": 512,
+      "thickness": 1.8,
+      "blend": "max",
+      "alpha": 0.95,
+      "color": "palette(0.42 + 0.085*floor(mod(i, 32)*0.194))",
+      "point": "k = floor(i/32)\nj = i - k*32\nu = clamp((j - 1)/29, 0, 1)\nbx = ((k + 0.5)/8 - 1)*aspect\nby = u*2 - 1\nheard = choose(floor(u*5.99), e0, e1, e2, e3, e4, e5)\nhum = 0.03*heard*heard\npin = (1 - sqr(bx/aspect))*(1 - sqr(by))\nnear = pull*exp(-(sqr(bx - px) + sqr(by - py))*3)*pin\nfar = length(bx - sx0, by - sy0)\nwave = swing*exp(-far*0.9)*sin(far*10 - ring*11)*pin*above(ring*1.1 + 0.15, far)\nx = bx + (px - bx)*near + (bx - sx0)*wave*0.5 + hum*v*pin + wave*0.5\ny = by + (py - by)*near + (by - sy0)*wave*0.5\na = a*above(j, 0.5)*below(j, 30.5)*(0.12 + 0.22*heard + 0.6*near + 2*abs(wave))\nsize = size*(0.7 + 0.5*heard + near + 3*abs(wave))"
+    }
+  ],
+  "post": {
+    "rippleBend": "0.2 + 0.2*hit",
+    "bloom": "0.55 + 0.3*hit",
+    "bloomThreshold": 0.55,
+    "vignette": 0.34
+  }
+}

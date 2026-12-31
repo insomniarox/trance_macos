@@ -9,7 +9,7 @@ namespace expr {
 namespace {
 
 enum Op : uint8_t {
-    OpLoad, OpSpread, OpFinite, OpCount, OpSum, // steps only a plan has
+    OpLoad, OpSpread, OpFinite, OpBefore, // steps only a plan has
     OpNeg, OpNot,
     OpAdd, OpSub, OpMul, OpDiv, OpMod, OpPow,
     OpLt, OpGt, OpLe, OpGe, OpEq, OpNe, OpAnd, OpOr,
@@ -22,7 +22,7 @@ enum Fn {
     FnAbs, FnSign, FnFloor, FnCeil, FnFract, FnInt, FnSqrt, FnSqr, FnExp, FnLog, FnPow,
     FnMin, FnMax, FnMod, FnClamp, FnMix, FnStep, FnSmoothstep,
     FnIf, FnAbove, FnBelow, FnEqual, FnBand, FnBor, FnBnot,
-    FnRand, FnNoise, FnLength, FnTri, FnChoose
+    FnRand, FnNoise, FnLength, FnTri, FnPaletteR, FnPaletteG, FnPaletteB, FnChoose
 };
 
 struct FnInfo {
@@ -69,6 +69,9 @@ const FnInfo functions[] = {
     {"noise", 1, 2, FnNoise, ""},
     {"length", 2, 2, FnLength, "length(vec2(%1,%2))"},
     {"tri", 1, 1, FnTri, "f_tri(%1)"},
+    {"palette_r", 1, 1, FnPaletteR, "f_palette(%1).r"},
+    {"palette_g", 1, 1, FnPaletteG, "f_palette(%1).g"},
+    {"palette_b", 1, 1, FnPaletteB, "f_palette(%1).b"},
     {"choose", 3, 65, FnChoose, ""}, // which, then one for each layer or copy of a mesh there can be
 };
 
@@ -96,6 +99,15 @@ double random01() {
     state ^= state >> 7;
     state ^= state << 17;
     return double(state >> 11) / double(1ull << 53);
+}
+
+thread_local Colors palette = nullptr;
+
+// How much red, green or blue (part 0, 1 or 2) the palette has at t.
+template <int Part> double paletteAt(double t) {
+    float rgb[3];
+    colorAt(palette, t, rgb);
+    return rgb[Part];
 }
 
 // std::floor, which is a call into the C library unless the build may use
@@ -684,6 +696,13 @@ bool Program::discards(bool lastIsWanted) const {
     return false;
 }
 
+bool Program::isTest(const Node &node) {
+    static const QSet<int> operators{OpLt, OpGt, OpLe, OpGe, OpEq, OpNe};
+    static const QSet<int> calls{FnAbove, FnBelow, FnEqual, FnStep};
+    return (node.kind == Node::Binary && operators.contains(node.op)) ||
+           (node.kind == Node::Call && calls.contains(node.op));
+}
+
 void Program::gather(int node, bool compared, Sources *sources) const {
     if (node < 0)
         return;
@@ -694,17 +713,39 @@ void Program::gather(int node, bool compared, Sources *sources) const {
             sources->tested.insert(n.op);
         return;
     }
-    static const QSet<int> operators{OpLt, OpGt, OpLe, OpGe, OpEq, OpNe};
-    static const QSet<int> calls{FnAbove, FnBelow, FnEqual, FnStep};
     // Which one choose() takes is a test; what it takes isn't.
     if (n.kind == Node::Call && n.op == FnChoose) {
         gather(n.a, compared, sources);
         return gather(n.b, true, sources);
     }
-    compared = compared || (n.kind == Node::Binary && operators.contains(n.op)) ||
-               (n.kind == Node::Call && calls.contains(n.op));
+    compared = compared || isTest(n);
     for (const int part : {n.a, n.b, n.c})
         gather(part, compared, sources);
+}
+
+bool Program::glides(int node, int slot) const {
+    if (node < 0)
+        return false;
+    const Node &n = m_nodes[size_t(node)];
+    if (n.kind == Node::Binary && n.op == OpSub) {
+        const Node &from = m_nodes[size_t(n.b)];
+        if (from.kind == Node::Variable && from.op == slot)
+            return true;
+    }
+    return glides(n.a, slot) || glides(n.b, slot) || glides(n.c, slot);
+}
+
+bool Program::meetsLimit(int node, int slot) const {
+    if (node < 0)
+        return false;
+    const Node &n = m_nodes[size_t(node)];
+    if (isTest(n)) {
+        Sources compared;
+        gather(node, false, &compared);
+        if (compared.read == QSet<int>{slot})
+            return true;
+    }
+    return meetsLimit(n.a, slot) || meetsLimit(n.b, slot) || meetsLimit(n.c, slot);
 }
 
 bool Program::keepsStages(int dt) const {
@@ -713,7 +754,14 @@ bool Program::keepsStages(int dt) const {
     for (const Statement &statement : m_statements) {
         if (statement.target < 0)
             continue;
-        gather(statement.root, false, &names[statement.target]);
+        Sources found;
+        gather(statement.root, false, &found);
+        // An envelope, e = e + (h - e)*min(1, dt*(h > e ? 20 : 5)), only
+        // picks its speed by which side of its goal it is on.
+        if (glides(statement.root, statement.target) && !meetsLimit(statement.root, statement.target))
+            found.tested.remove(statement.target);
+        names[statement.target].read.unite(found.read);
+        names[statement.target].tested.unite(found.tested);
         if (nodeReads(statement.root, dt) && nodeReads(statement.root, statement.target))
             building.insert(statement.target);
     }
@@ -808,17 +856,20 @@ bool Program::compile(QString *error, int *where) {
 
 double Program::run(std::vector<double> &values) const { return m_plan ? m_plan->run(values) : 0; }
 
-bool Program::feeds(const Program &other) const {
+bool Program::feeds(const Program &other, const std::vector<int> &but) const {
     for (const Statement &statement : m_statements)
-        if (statement.target >= 0 && other.reads(statement.target))
+        if (statement.target >= 0 && other.reads(statement.target) &&
+            std::find(but.begin(), but.end(), statement.target) == but.end())
             return true;
     return false;
 }
 
 const Plan *Program::together(const std::vector<int> &varying) const {
+    if (isEmpty())
+        return nullptr;
     if (!m_together || m_together->varying() != varying)
         m_together = std::make_shared<Plan>(*this, varying);
-    return m_together->usable() ? m_together.get() : nullptr;
+    return m_together.get();
 }
 
 // --------------------------------------------------------------------- plan
@@ -900,7 +951,7 @@ template <int Known> void applyFunction(int fn, const Lanes<Known> &on) {
     case FnAsin: return on.one([](double x) { return std::asin(std::min(1.0, std::max(-1.0, x))); });
     case FnAcos: return on.one([](double x) { return std::acos(std::min(1.0, std::max(-1.0, x))); });
     case FnAtan: return on.one([](double x) { return std::atan(x); });
-    case FnAtan2: return on.two([](double x, double y) { return std::atan2(x, y); });
+    case FnAtan2: return on.two([](double x, double y) { return x == 0 && y == 0 ? 0.0 : std::atan2(x, y); });
     case FnAbs: return on.one([](double x) { return std::abs(x); });
     case FnSign: return on.one([](double x) { return x > 0 ? 1.0 : x < 0 ? -1.0 : 0.0; });
     case FnFloor: return on.one([](double x) { return std::floor(x); });
@@ -924,6 +975,9 @@ template <int Known> void applyFunction(int fn, const Lanes<Known> &on) {
     case FnRand: return on.one([](double x) { return random01() * x; });
     case FnNoise: return on.two(noise);
     case FnLength: return on.two([](double x, double y) { return std::sqrt(x * x + y * y); });
+    case FnPaletteR: return on.one(paletteAt<0>);
+    case FnPaletteG: return on.one(paletteAt<1>);
+    case FnPaletteB: return on.one(paletteAt<2>);
     case FnTri: return on.one([](double x) { return std::abs((x - std::floor(x)) * 2 - 1); });
     }
 }
@@ -938,81 +992,103 @@ template <int Known> void apply(int op, const Lanes<Known> &on) {
 } // namespace
 
 Plan::Plan(const Program &program, const std::vector<int> &varying) : m_varying(varying) {
-    if (varying.empty()) {
-        compile(program, {});
-    } else {
-        QHash<int, int> sums;
-        m_usable = carries(program, &sums);
-        if (m_usable)
-            compile(program, sums);
-        if (m_usable)
-            share();
+    compile(program);
+    if (!varying.empty()) {
+        order();
+        share();
     }
     m_now.clear();
     m_spread.clear();
 }
 
-// A name read before it is set holds what the point before left there, so
-// points can't be worked out together. Two kinds are common and still can: a
-// counter, which goes up by a number at every point (pt = pt + 1), and a
-// running sum nothing reads before it is added to (heard = heard + v*0.1).
-bool Plan::carries(const Program &program, QHash<int, int> *sums) {
+void Plan::compile(const Program &program) {
     for (const int slot : m_varying)
         m_now.insert(slot, Ref{true, m_lanes++});
-    for (const Program::Statement &statement : program.m_statements) {
-        const int slot = statement.target;
-        if (slot < 0 || std::find(m_varying.begin(), m_varying.end(), slot) != m_varying.end() ||
-            !program.readsBeforeSetting(slot))
-            continue;
-        int set = 0;
-        bool readEarlier = false;
-        for (const Program::Statement &other : program.m_statements) {
-            readEarlier = readEarlier || (set == 0 && other.target != slot && program.nodeReads(other.root, slot));
-            set += other.target == slot;
-        }
-        const Program::Node &root = program.m_nodes[size_t(statement.root)];
-        const bool adds = set == 1 && root.kind == Program::Node::Binary && root.op == OpAdd &&
-                          program.m_nodes[size_t(root.a)].kind == Program::Node::Variable &&
-                          program.m_nodes[size_t(root.a)].op == slot && !program.nodeReads(root.b, slot);
-        if (adds && program.m_nodes[size_t(root.b)].kind == Program::Node::Number)
-            m_now.insert(slot, carry(OpCount, slot, constant(program.m_nodes[size_t(root.b)].number).at));
-        else if (adds && !readEarlier)
-            sums->insert(slot, root.b);
-        else
-            return false;
-    }
-    return true;
-}
-
-void Plan::compile(const Program &program, const QHash<int, int> &sums) {
+    // A name read before it is set holds what the point before left there.
+    std::vector<size_t> before;
     QSet<int> assigned;
-    for (const Program::Statement &statement : program.m_statements) {
-        const auto sum = sums.constFind(statement.target);
-        const Ref value = sum != sums.constEnd() ? carry(OpSum, statement.target, spread(node(program, *sum)))
-                                                 : step(OpFinite, node(program, statement.root));
-        if (statement.target >= 0) {
-            m_now.insert(statement.target, value);
+    for (const Program::Statement &statement : program.m_statements)
+        if (statement.target >= 0)
             assigned.insert(statement.target);
+    for (const int slot : std::as_const(assigned))
+        if (!m_varying.empty() && !m_now.contains(slot) && program.readsBeforeSetting(slot)) {
+            before.push_back(m_steps.size());
+            m_steps.push_back(Step{OpBefore, true, m_lanes, -1, slot, -1});
+            m_now.insert(slot, Ref{true, m_lanes++});
         }
-        m_result = value;
+    for (const Program::Statement &statement : program.m_statements) {
+        m_result = step(OpFinite, node(program, statement.root));
+        if (statement.target >= 0)
+            m_now.insert(statement.target, m_result);
     }
     for (const int slot : std::as_const(assigned))
         m_leave.push_back({slot, m_now.value(slot)});
     if (m_varying.empty())
         return;
+    for (const size_t k : before) {
+        const int left = spread(m_now.value(m_steps[k].b));
+        m_steps[k].a = left;
+    }
     for (const int slot : m_varying)
         m_outputs.push_back(assigned.contains(slot) ? spread(m_now.value(slot)) : -1);
     m_result = Ref{true, spread(m_result)};
 }
 
+// Puts the steps in the order they are done in. Most need nothing from another
+// point, and are done for all the points before the next step. Those that feed
+// themselves from one point to the next, as a sum does (heard = heard + v), can
+// only be done point by point: they go in the middle, from m_loop to m_loopEnd,
+// with what they need before them and what needs them after.
+void Plan::order() {
+    std::vector<Step> first, left, last;
+    for (const Step &step : m_steps)
+        (step.lane ? left : first).push_back(step);
+    // Moves those that can go to another list, and again while that lets more go.
+    const auto move = [&](std::vector<Step> &to, const auto &canGo, const auto &gone) {
+        for (size_t before = left.size() + 1; left.size() < before;) {
+            before = left.size();
+            std::vector<Step> kept;
+            for (const Step &step : left)
+                if (canGo(step)) {
+                    to.push_back(step);
+                    gone(step);
+                } else {
+                    kept.push_back(step);
+                }
+            left = std::move(kept);
+        }
+    };
+    // What needs nothing that is still to be worked out.
+    std::vector<char> known(size_t(m_lanes), 0);
+    std::fill_n(known.begin(), m_varying.size(), 1);
+    move(first,
+         [&](const Step &step) {
+             const std::array<int, 3> from = takes(step);
+             return std::all_of(from.begin(), from.end(), [&](int lane) { return lane < 0 || known[size_t(lane)]; });
+         },
+         [&](const Step &step) { known[size_t(step.to)] = 1; });
+    // What nothing still to be worked out needs, from the end back.
+    std::vector<int> needed(size_t(m_lanes), 0);
+    const auto count = [&](const Step &step, int by) {
+        for (const int lane : takes(step))
+            if (lane >= 0)
+                needed[size_t(lane)] += by;
+    };
+    for (const Step &step : left)
+        count(step, 1);
+    std::reverse(left.begin(), left.end());
+    move(last, [&](const Step &step) { return needed[size_t(step.to)] == 0; },
+         [&](const Step &step) { count(step, -1); });
+    m_loop = int(first.size());
+    m_loopEnd = m_loop + int(left.size());
+    m_steps = std::move(first);
+    m_steps.insert(m_steps.end(), left.rbegin(), left.rend());
+    m_steps.insert(m_steps.end(), last.rbegin(), last.rend());
+}
+
 Plan::Ref Plan::constant(double value) {
     m_constants.push_back(value);
     return Ref{false, int(m_constants.size()) - 1};
-}
-
-Plan::Ref Plan::carry(int op, int slot, int from) {
-    m_steps.push_back(Step{uint8_t(op), true, m_lanes, from, slot, -1});
-    return Ref{true, m_lanes++};
 }
 
 // The lane that holds this value for every point.
@@ -1027,9 +1103,9 @@ int Plan::spread(Ref ref) {
 }
 
 // One more step, worked out once when nothing it takes differs from point to
-// point.
+// point. Each point has a random number of its own.
 Plan::Ref Plan::step(int op, Ref a, Ref b, Ref c) {
-    const bool lane = a.lane || b.lane || c.lane;
+    const bool lane = a.lane || b.lane || c.lane || (op == OpCall + int(FnRand) && !m_varying.empty());
     const auto from = [&](Ref ref) { return lane ? (ref.at < 0 ? -1 : spread(ref)) : qMax(ref.at, 0); };
     Step next{uint8_t(op), lane, -1, from(a), from(b), from(c)};
     next.to = lane ? m_lanes++ : constant(0).at;
@@ -1064,10 +1140,8 @@ Plan::Ref Plan::node(const Program &program, int index) {
     const int fn = functions[n.op].id;
     if (const int op = operatorOf(fn); op >= 0)
         return step(op, a, b, c);
-    if (fn == FnRand) {
-        m_usable = m_varying.empty(); // each point's comes after the last's
-        return step(OpCall + FnRand, n.a < 0 ? constant(1) : a);
-    }
+    if (fn == FnRand)
+        return step(OpCall + int(FnRand), n.a < 0 ? constant(1) : a);
     if (fn == FnNoise && n.b < 0)
         b = constant(0);
     return step(OpCall + (fn == FnAtan && n.b >= 0 ? int(FnAtan2) : fn), a, b, c);
@@ -1088,9 +1162,9 @@ Plan::Ref Plan::choice(const Program &program, const Program::Node &chosen) {
 
 // The lanes a step takes from, -1 where it takes none.
 std::array<int, 3> Plan::takes(const Step &step) {
-    if (!step.lane || step.op == OpSpread || step.op == OpCount)
+    if (!step.lane || step.op == OpSpread)
         return {-1, -1, -1};
-    if (step.op == OpSum)
+    if (step.op == OpBefore)
         return {step.a, -1, -1};
     return {step.a, step.b, step.c};
 }
@@ -1104,8 +1178,8 @@ std::vector<int> Plan::lastUses() const {
             last[size_t(lane)] = int(step);
     };
     for (size_t s = 0; s < m_steps.size(); ++s)
-        for (const int lane : takes(m_steps[s]))
-            use(lane, s);
+        for (const int lane : takes(m_steps[s])) // the loop needs its lanes to its end
+            use(lane, inLoop(int(s)) ? size_t(m_loopEnd) - 1 : s);
     for (const int lane : m_outputs)
         use(lane, m_steps.size());
     for (const auto &[slot, ref] : m_leave)
@@ -1114,47 +1188,67 @@ std::vector<int> Plan::lastUses() const {
     return last;
 }
 
-// Gives the lanes as few places as they need, each free again after its last
-// use, so that a long program's stay in the processor's cache.
-void Plan::share() {
+// A place for each lane, as few as they need, each free again after its last
+// use, so that a long program's stay in the processor's cache. -1 for one of
+// m_varying that is never read.
+std::vector<int> Plan::places(int *used) const {
     const std::vector<int> last = lastUses();
     std::vector<int> place(size_t(m_lanes), -1), free;
-    int used = 0;
+    std::vector<std::vector<int>> done(m_steps.size() + 1); // the lanes whose last use each step is
+    for (int lane = 0; lane < m_lanes; ++lane)
+        if (last[size_t(lane)] >= 0)
+            done[size_t(last[size_t(lane)])].push_back(lane);
     const auto take = [&](int lane) {
         if (free.empty())
-            free.push_back(used++);
+            free.push_back((*used)++);
         place[size_t(lane)] = free.back();
         free.pop_back();
-        return place[size_t(lane)];
     };
-    const auto placeOf = [&place](int lane) { return lane < 0 ? -1 : place[size_t(lane)]; };
     for (int lane = 0; lane < int(m_varying.size()); ++lane)
-        m_inputs.push_back(last[size_t(lane)] < 0 ? -1 : take(lane));
-    for (size_t s = 0; s < m_steps.size(); ++s) {
-        Step &step = m_steps[s];
+        if (last[size_t(lane)] >= 0)
+            take(lane);
+    const auto make = [&](const Step &step) {
+        if (!step.lane)
+            return;
+        take(step.to);
+        if (last[size_t(step.to)] < 0) // worked out and never read
+            free.push_back(place[size_t(step.to)]);
+    };
+    for (int s = 0; s < int(m_steps.size()); ++s) {
+        // The loop's all have theirs from its start: a step in it can take what
+        // a later one left at the point before.
+        if (s == m_loop)
+            std::for_each(m_steps.begin() + m_loop, m_steps.begin() + m_loopEnd, make);
+        if (!inLoop(s))
+            make(m_steps[size_t(s)]);
+        for (const int lane : done[size_t(s)])
+            free.push_back(place[size_t(lane)]);
+    }
+    return place;
+}
+
+// Puts the lanes in their places.
+void Plan::share() {
+    int used = 0;
+    const std::vector<int> place = places(&used);
+    const auto move = [&place](int &lane) { lane = lane < 0 ? -1 : place[size_t(lane)]; };
+    m_inputs.assign(place.begin(), place.begin() + int(m_varying.size()));
+    for (Step &step : m_steps) {
         if (!step.lane)
             continue;
         const std::array<int, 3> from = takes(step);
-        const int to = step.to;
-        step.to = take(to);
         int *const at[3] = {&step.a, &step.b, &step.c};
-        for (size_t k = 0; k < 3; ++k) {
-            if (from[k] < 0)
-                continue;
-            *at[k] = placeOf(from[k]);
-            const bool again = std::find(from.begin(), from.begin() + k, from[k]) != from.begin() + k;
-            if (last[size_t(from[k])] == int(s) && !again)
-                free.push_back(*at[k]);
-        }
-        if (last[size_t(to)] < 0) // worked out and never read
-            free.push_back(step.to);
+        for (size_t k = 0; k < 3; ++k)
+            if (from[k] >= 0)
+                move(*at[k]);
+        move(step.to);
     }
     for (int &lane : m_outputs)
-        lane = placeOf(lane);
+        move(lane);
     for (auto &[slot, ref] : m_leave)
         if (ref.lane)
-            ref.at = placeOf(ref.at);
-    m_result.at = placeOf(m_result.at);
+            move(ref.at);
+    move(m_result.at);
     m_lanes = used;
 }
 
@@ -1189,29 +1283,33 @@ void Plan::run(std::vector<double> &values, double *const *lanes, int count, dou
     double *const at = workspace(0, m_constants.size()).data();
     double *const places = workspace(1, size_t(m_lanes) * Most).data();
     std::copy(m_constants.begin(), m_constants.end(), at);
-    const auto lane = [places](int k) { return k < 0 ? nullptr : places + size_t(k) * Most; };
+    const auto lane = [places](int k) { return places + size_t(k) * Most; };
     const size_t bytes = size_t(count) * sizeof(double);
     for (size_t k = 0; k < m_inputs.size(); ++k)
         if (m_inputs[k] >= 0)
             memcpy(lane(m_inputs[k]), lanes[k], bytes);
-    for (const Step &step : m_steps) {
-        double *const to = step.lane ? lane(step.to) : nullptr;
+    // One step, for the points from one up to another.
+    const auto work = [&](const Step &step, int from, int until) {
+        const auto start = [&](int k) { return k < 0 ? nullptr : lane(k) + from; };
         if (!step.lane) {
             single(step, values, at);
         } else if (step.op == OpSpread) {
-            std::fill(to, to + count, at[step.a]);
-        } else if (step.op == OpCount) {
-            double sum = values[size_t(step.b)];
-            for (int k = 0; k < count; ++k, sum = finite(sum + at[step.a]))
-                to[k] = sum;
-        } else if (step.op == OpSum) {
-            double sum = values[size_t(step.b)];
-            for (int k = 0; k < count; ++k)
-                to[k] = sum = finite(sum + lane(step.a)[k]);
+            std::fill(start(step.to), lane(step.to) + until, at[step.a]);
+        } else if (step.op == OpBefore) {
+            for (int k = from; k < until; ++k)
+                lane(step.to)[k] = k > 0 ? lane(step.a)[k - 1] : values[size_t(step.b)];
         } else {
-            apply(step.op, Lanes<0>{to, lane(step.a), lane(step.b), lane(step.c), count});
+            apply(step.op, Lanes<0>{start(step.to), start(step.a), start(step.b), start(step.c), until - from});
         }
-    }
+    };
+    const auto steps = [&](int first, int end, int from, int until) {
+        for (int s = first; s < end; ++s)
+            work(m_steps[size_t(s)], from, until);
+    };
+    steps(0, m_loop, 0, count);
+    for (int k = 0; k < count && m_loop < m_loopEnd; ++k)
+        steps(m_loop, m_loopEnd, k, k + 1);
+    steps(m_loopEnd, int(m_steps.size()), 0, count);
     for (size_t k = 0; k < m_outputs.size(); ++k) {
         if (m_outputs[k] >= 0)
             memcpy(lanes[k], lane(m_outputs[k]), bytes);
@@ -1322,6 +1420,8 @@ float f_smoothstep(float a, float b, float x) {
   float t = clamp((x - a) / (b - a), 0.0, 1.0);
   return t * t * (3.0 - 2.0 * t);
 }
+// Half a step on, as the first of the 256 colors is at 0 and not half a step in.
+vec3 f_palette(float t) { return texture(u_palette, vec2(t + 0.5 / 256.0, 0.5)).rgb; }
 float f_tri(float x) { return abs(fract(x) * 2.0 - 1.0); }
 float f_hash(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -1337,6 +1437,21 @@ float f_noise(vec2 p) {
 float f_rand(float stream) { return f_hash(gl_FragCoord.xy + vec2(u_seed * 61.7 + stream * 17.3, u_seed * 23.1)); }
 )");
 }
+
+void colorAt(Colors colors, double t, float out[3]) {
+    if (!colors) {
+        out[0] = out[1] = out[2] = 1;
+        return;
+    }
+    const double position = (t - std::floor(t)) * 256.0;
+    const int index = int(position) & 255;
+    const float f = float(position - int(position));
+    const float *a = colors[index], *b = colors[(index + 1) & 255];
+    for (int c = 0; c < 3; ++c)
+        out[c] = a[c] + (b[c] - a[c]) * f;
+}
+
+void usePalette(Colors colors) { palette = colors; }
 
 double noise(double x, double y) {
     const double fx = floorOf(x), fy = floorOf(y);

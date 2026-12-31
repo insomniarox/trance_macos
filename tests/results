@@ -1,0 +1,39 @@
+#!/bin/bash
+# Says on the run's page what went wrong in the tests, which otherwise shows
+# only that a step exited with 1. Reads what Qt Test printed:
+#
+#     SKIPS_ALLOWED="aTest anotherTest" tests/results LOG...
+#
+# Fails for a test that failed, for a skip that isn't in SKIPS_ALLOWED, and
+# for a log without totals, whose tests crashed or never started. Nothing else
+# checks the skips; a failure or a crash fails the tests' own step as well.
+set -euo pipefail
+: "${SKIPS_ALLOWED:?}"
+
+bad=0
+error() { # TITLE MESSAGE; a % would start one of GitHub's escapes
+  echo "::error title=$1::${2//'%'/%25}"
+  bad=1
+}
+
+for log; do
+  # Windows ends its lines with a carriage return.
+  text=$(tr -d '\r' < "$log") || text=""
+
+  # Once for each test, however many of its data rows failed.
+  while IFS= read -r failure; do
+    error "Test failed" "$failure"
+  done < <(sed -nE 's/^(FAIL!|XPASS) *: TranceTests::(.*)/\2/p' <<< "$text" | awk -F'(' '!seen[$1]++')
+
+  skipped=$(sed -nE 's/^SKIP *: TranceTests::(\w+)\(.*/\1/p' <<< "$text" | sort -u |
+    grep -vxF -f <(printf '%s\n' $SKIPS_ALLOWED) || true)
+  if [ -n "$skipped" ]; then
+    error "Skipped" "Tests this run was to try were skipped: ${skipped//$'\n'/ }"
+  fi
+
+  if ! grep -q '^Totals: ' <<< "$text"; then
+    last=$(sed -nE 's/^[A-Z!]+ *: TranceTests::(\w+)\(.*/\1/p' <<< "$text" | tail -1)
+    error "Tests cut short" "$log has no totals: the tests crashed or never started. The last one it names: ${last:-none}."
+  fi
+done
+exit $bad

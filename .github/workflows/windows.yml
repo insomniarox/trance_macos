@@ -112,17 +112,9 @@ jobs:
           CXXFLAGS: /WX
         run: bin\build.ps1
 
-      # A skip not in SKIPS_ALLOWED fails the run, as on Linux: two timings
-      # and an audit run by hand, the three that listen or read titles, which
-      # steps below run, and five that only Linux can try. Without OpenGL,
-      # every test that draws would skip, and the run would have stayed green.
       - name: Test
+        id: test
         env:
-          SKIPS_ALLOWED: >-
-            browserStarCost editorTickCost mashupExposureAudit
-            captureHearsWhatPlays demoTrackIsHeard titlesFollowWhatWindowsSaysIsPlaying aPlayerThatQuitsIsHeardToStop
-            captureListsWhatThereIsToHear captureLeavesOutWhatIsNotPluggedIn themeFollowsHyprlandRounding
-            wallpaperHearsHideAndShow
           PRESETS: engineDrawsEveryPreset onlyDrawingMovesTheWater blurSpreadsTheSameAtAnyRateAndSize
         run: |
           $presets = $env:PRESETS -split '\s+'
@@ -137,15 +129,22 @@ jobs:
               Where-Object { $presets -notcontains $_ -and $_ -notin 'initTestCase', 'cleanupTestCase' }
           }
           bin\test.ps1 @tests | Tee-Object -FilePath test.log
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $allowed = $env:SKIPS_ALLOWED -split '\s+'
-          $skipped = Select-String -Path test.log -Pattern '^SKIP   : TranceTests::([A-Za-z0-9_]+)\(' |
-            ForEach-Object { $_.Matches[0].Groups[1].Value } |
-            Where-Object { $allowed -notcontains $_ } | Sort-Object -Unique
-          if ($skipped) {
-            echo "::error title=Skipped::Tests this run was to try were skipped: $($skipped -join ' ')"
-            exit 1
-          }
+          exit $LASTEXITCODE
+
+      # A skip not in SKIPS_ALLOWED fails the run, as on Linux: two timings
+      # and an audit run by hand, the three that listen or read titles, which
+      # steps below run, and five that only Linux can try. Without OpenGL,
+      # every test that draws would skip, and the run would have stayed green.
+      - name: Results
+        if: ${{ !cancelled() && steps.test.conclusion != 'skipped' }}
+        shell: bash
+        env:
+          SKIPS_ALLOWED: >-
+            browserStarCost editorTickCost mashupExposureAudit
+            captureHearsWhatPlays demoTrackIsHeard titlesFollowWhatWindowsSaysIsPlaying aPlayerThatQuitsIsHeardToStop
+            captureListsWhatThereIsToHear captureLeavesOutWhatIsNotPluggedIn themeFollowsHyprlandRounding
+            wallpaperHearsHideAndShow
+        run: tests/results test.log
 
       - name: Commands
         if: matrix.part == 'main'

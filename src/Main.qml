@@ -290,17 +290,25 @@ ApplicationWindow {
     // songs counts as playing: let go in it, a desktop that has been waiting
     // would blank at once. A window on a workspace out of sight isn't drawn,
     // and doesn't keep an unattended computer from locking.
+    // Not the timers' own running: a restart drops it for a moment, and the
+    // asking with it.
     Awake {
         id: awake
-        wanted: win.fullScreen && drawn.running && (!Audio.silent || lately.running)
+        property bool drawing: false
+        property bool heard: false
+        wanted: win.fullScreen && drawing && heard
     }
-    Timer { id: lately; interval: 60000 }
-    Timer { id: drawn; interval: 5000 }
+    Timer { id: lately; interval: 60000; onTriggered: awake.heard = false }
+    Timer { id: drawn; interval: 5000; onTriggered: awake.drawing = false }
     Connections {
         target: Audio
         function onSilentChanged() {
-            if (Audio.silent)
+            if (Audio.silent) {
                 lately.restart()
+            } else {
+                lately.stop()
+                awake.heard = true
+            }
         }
     }
     Connections {
@@ -359,7 +367,10 @@ ApplicationWindow {
 
         Visualizer {
             id: picture
-            onStatsChanged: drawn.restart()
+            onStatsChanged: {
+                awake.drawing = true
+                drawn.restart()
+            }
             anchors {
                 left: win.browserVisible ? browser.right : parent.left
                 right: win.editorVisible ? editor.left : win.settingsVisible ? settings.left : parent.right

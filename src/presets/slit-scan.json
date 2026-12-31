@@ -1,0 +1,71 @@
+{
+  "name": "Slit Scan",
+  "author": "Trance",
+  "description": "Two walls of streaked light rush past on either side of a line in the middle, as at the end of an old space film. The line is the spectrum: it swells at every point as far as the pitch there is loud, and the streaks that leave it at that point light up with it, then break away and stretch to the border of the screen. Over it swings the wave of the sound itself. The bass is the speed, a beat sends a bright front down both walls, and the mids roll the ship.",
+  "palette": "turbo",
+  "init": "roll = 0.05*(1 - 2*int(rand(2)))",
+  "frame": "roll = roll + dt*0.025*min(mid_att, 2)\nrush = 0.6 + 0.6*min(bass_att, 2)\nhue1 = hue1 + dt*(0.05 + 0.08*min(highmid_att, 2))\nfront = front + ((beat > 0.5 ? 1 : 0) - front)*min(1, dt*(beat > 0.5 ? 18 : 7))\nco = cos(roll)\nsi = sin(roll)",
+  "feedback": {
+    "decay": 0.998,
+    "drain": 0,
+    "sharpen": 0.01,
+    "edge": "black",
+    "blur": 0.04
+  },
+  "pixel": "u = x*co + y*si\nw = y*co - x*si\ngo = u*(0.032 + 0.03*abs(u))*rush\nside = w*0.016*max(abs(u) - 0.25, 0)*rush\ndx = go*co - side*si\ndy = go*si + side*co",
+  "layers": [
+    {
+      "type": "shape",
+      "sides": 4,
+      "instances": 512,
+      "color": "palette(0.15 + 0.7*fract(1.6*noise(floor(n/2)*0.03, hue1) + 0.35*noise(floor(n/2)*0.5, hue1*2) + 0.3*hue1))",
+      "alpha": 1,
+      "color2": "palette(0.5)",
+      "alpha2": 1,
+      "blend": "over",
+      "code": "m = floor(n/2)\nwall = 2*mod(n, 2) - 1\nw = (m/255*2 - 1)*2.08\nu = wall*0.13\nx = u*co - w*si\ny = u*si + w*co\nradius = 0.184\nangle = roll\ngrain = noise(m*0.95, time*5)\nbeam = noise(m*0.09 + 20, hue1*3)\nlit = (0.3 + 0.8*smoothstep(0.3, 0.6, beam))*smoothstep(0.2, 0.65, grain)*(0.32 + 1.25*min(v, 1.2)) + 0.45*front*smoothstep(0.35, 0.75, grain)\nr = r*lit\ng = g*lit\nb = b*lit\nr2 = r\ng2 = g\nb2 = b"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "source": "spectrum",
+      "samples": 256,
+      "smooth": 0.15,
+      "thickness": 2,
+      "blend": "over",
+      "color": "white",
+      "alpha": 1,
+      "point": "w = (t*2 - 1)*2.08\nx = -w*si\ny = w*co\nloud = 1 - exp(-pow(v*(1.7 + 3.4*t), 1.8))\nsize = 1.5 + 76*loud"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "source": "mix",
+      "samples": 384,
+      "smooth": 0.3,
+      "thickness": 11,
+      "blend": "over",
+      "color": "black",
+      "alpha": 1,
+      "point": "w = (t*2 - 1)*2.08\nswing = clamp(v*0.5, -0.2, 0.2)\nx = -w*si + swing*co\ny = w*co + swing*si"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "source": "mix",
+      "samples": 384,
+      "smooth": 0.3,
+      "thickness": 4.5,
+      "blend": "over",
+      "color": "palette(0.62 + 0.2*sin(hue1))",
+      "alpha": 1,
+      "point": "w = (t*2 - 1)*2.08\nswing = clamp(v*0.5, -0.2, 0.2)\nx = -w*si + swing*co\ny = w*co + swing*si"
+    }
+  ],
+  "post": {
+    "bloom": 0.6,
+    "bloomThreshold": 0.6,
+    "vignette": 0.15
+  },
+  "shade": "u = abs(x*co + y*si)\nwhite = smoothstep(0.55, 0.85, min(r, min(g, b)))\ncore = smoothstep(0.27, 0.2, u)\ngain = 1 + core*(1 - white)*(0.45 - 0.35*exp(-7*u))\nlip = 0.12*exp(-40*abs(u - 0.256))\nr = r*(gain + lip)\ng = g*(gain + lip)\nb = b*(gain + lip)"
+}

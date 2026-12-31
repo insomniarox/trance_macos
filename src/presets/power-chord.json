@@ -1,0 +1,67 @@
+{
+  "name": "Power Chord",
+  "author": "Trance",
+  "description": "A lightning bolt splits the screen, and through it you see another world: neon zebra stripes, falling city light, rows of chrome studs or a hypnotic spiral. The bolt widens as the music builds and jolts on every kick. When it can hold no more, a hard beat bursts it open, the world inside floods the whole screen, and a new bolt starts to crack it.",
+  "palette": [
+    "#ff1493",
+    "#00e5ff",
+    "#5a17ff",
+    "#dfe6ff",
+    "#ff3a1c",
+    "#b8ff1a",
+    "#ffffff"
+  ],
+  "init": "world = int(rand(4))\nway = 1\ncharge = 0.3\njit = rand(50)",
+  "frame": "zr = palette_r(0)\nzg = palette_g(0)\nzb = palette_b(0)\ncr = palette_r(1/7)\ncg = palette_g(1/7)\ncb = palette_b(1/7)\nvr = palette_r(2/7)\nvg = palette_g(2/7)\nvb = palette_b(2/7)\nsr = palette_r(3/7)\nsg = palette_g(3/7)\nsb = palette_b(3/7)\nfr = palette_r(4/7)\nfg = palette_g(4/7)\nfb = palette_b(4/7)\nar = palette_r(5/7)\nag = palette_g(5/7)\nab = palette_b(5/7)\npr = palette_r(6/7)\npg = palette_g(6/7)\npb = palette_b(6/7)\ngo = above(beat, 0.8)*above(charge, 0.999)*below(open, 0.001)\nopen = go > 0.5 ? 0.02 : open > 0 ? open + dt*3.6 : 0\nfull = above(open, 1)\nworld = full > 0.5 ? mod(world + 1, 4) : world\nway = full > 0.5 ? 0 - way : way\ncharge = full > 0.5 ? 0 : min(charge + dt*(0.02 + 0.09*min(vol_att, 2)), 1)\nopen = full > 0.5 ? 0 : open\nflash = go > 0.5 ? 1 : flash*exp(-dt*4)\nkick = max(kick*exp(-dt*7), 0.6*beat*beat)\nlean = 0.24 + 0.05*sin(time*0.3)\nco = cos(lean)\nsi = sin(lean)\nwide = (0.015 + 0.24*charge)*(1 + 0.35*kick) + 2.8*open*open\ncrack = 0.012 + 0.016*charge*min(presence_att, 2)\njit = jit + dt*(0.4 + 1.2*charge)\npace = 0.4 + 1.1*charge\nbend = bend + dt*pace*(0.1 + 0.3*min(bass_att, 2))\nfall = fall + dt*pace*(0.2 + 0.4*min(mid_att, 2))\nlamp = mod(lamp + dt*pace*(0.4 + 0.9*min(highmid_att, 2)), 20*pi)\nspin = mod(spin + dt*pace*(1.2 + 2.6*min(vol_att, 2)), 4*pi)\nfront = 2.2*(1 - beat)",
+  "feedback": {
+    "decay": 0.72,
+    "drain": 0.002,
+    "edge": "black"
+  },
+  "layers": [
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 420,
+      "smooth": 0.2,
+      "thickness": 5,
+      "color": "palette(0.857)",
+      "alpha": 1,
+      "blend": "max",
+      "point": "w = 1.5 - 3*t\nseg = w*1.25 + 0.5\nzig = 0.5*(fract(seg) - 0.5) + crack*(tri(w*3.1 + jit) + 0.6*tri(w*7.3 - jit*1.7))\nhalf = wide*(1 + 0.42*w*(1 - open))\nu = zig - half\nx = way*(u*co + w*si)\ny = w*co - u*si\nsize = size*(0.6 + 0.5*charge + 0.9*kick + 0.8*abs(v))"
+    },
+    {
+      "type": "wave",
+      "shape": "custom",
+      "samples": 420,
+      "smooth": 0.2,
+      "thickness": 5,
+      "color": "palette(0.857)",
+      "alpha": 1,
+      "blend": "max",
+      "point": "w = 1.5 - 3*t\nseg = w*1.25 + 0.5\nzig = 0.5*(fract(seg) - 0.5) + crack*(tri(w*3.1 + jit) + 0.6*tri(w*7.3 - jit*1.7))\nhalf = wide*(1 + 0.42*w*(1 - open))\nu = zig + half\nx = way*(u*co + w*si)\ny = w*co - u*si\nsize = size*(0.6 + 0.5*charge + 0.9*kick + 0.8*abs(v))"
+    },
+    {
+      "type": "particles",
+      "emit": "wave",
+      "count": 700,
+      "rate": "60*charge + 500*kick*charge + 6000*flash*flash",
+      "speed": "0.25 + 1.6*flash",
+      "drag": 1.2,
+      "gravity": 0.25,
+      "life": 1.1,
+      "size": 4,
+      "streak": 0.02,
+      "color": "palette(0.857*i)",
+      "alpha": 0.95,
+      "blend": "add"
+    }
+  ],
+  "post": {
+    "bloom": "0.55 + 0.6*flash",
+    "bloomThreshold": 0.55,
+    "chroma": "0.15 + 1.2*flash",
+    "vignette": 0.3
+  },
+  "shade": "x1 = x*way\nu = x1*co - y*si\nw = x1*si + y*co\nseg = w*1.25 + 0.5\nzig = 0.5*(fract(seg) - 0.5) + crack*(tri(w*3.1 + jit) + 0.6*tri(w*7.3 - jit*1.7))\nhalf = wide*(1 + 0.42*w*(1 - open))\ngap = abs(u - zig) - half\nhere = mod(world + below(gap, 0), 4)\nstripe = sin(19*(x*0.8 + y*0.35) + 15*(noise(x*0.8 + bend, y*1.1 + 3) - 0.5) + 3*bend) + 2.2*(noise(x*2.3 + 9, y*1.5 - bend) - 0.5)\nstripe = smoothstep(-0.14, 0.14, stripe)\ngx = floor(x*34)\ngy = floor(y*34)\nspark = smoothstep(0.66, 0.85, noise(gx*1.73 + 40, gy*2.31 + time*2.2))*(0.4 + 1.1*min(air_att, 2))\ntiny = 0.12 + 0.3*noise(gx*3.1, gy*4.7)\nspark = 1.5*spark*smoothstep(tiny, tiny*0.3, length(x*34 - gx - 0.2 - 0.6*noise(gx*2.9 + 7, gy*5.3), y*34 - gy - 0.2 - 0.6*noise(gx*6.1, gy*3.7 + 11)))\ntone = 0.5 + 0.5*sin(y*1.6 + bend)\nr0 = stripe*mix(zr, vr, 0.75*tone*tone) + spark*stripe\ng0 = stripe*mix(zg, vg, 0.75*tone*tone) + spark*stripe*0.85\nb0 = stripe*mix(zb, vb, 0.75*tone*tone) + spark*stripe*0.95\ncol = floor(x*11)\nown = noise(col*3.37, 5)\ns = fract(y*0.45 + fall*(0.4 + 1.3*own) + 7*noise(col*7.7, 2))\nlit = choose(mod(col + 60, 6), sub_att, low_att, lowmid_att, highmid_att, presence_att, air_att)\nbrick = smoothstep(0.08, 0.16, fract(x*11))*smoothstep(1, 0.92, fract(x*11))*smoothstep(0.1, 0.25, fract(y*16))\nbrick = brick*(0.45 + 0.9*noise(floor(y*16)*1.9, col*2.3 + floor(fall*3)))\nhead = exp(-6*s)\nlit = brick*(1.25*exp(-1.9*s) + 0.1)*(0.6 + 0.5*min(lit, 2))\nr1 = lit*mix(vr, cr, head) + brick*head*head*0.6\ng1 = lit*mix(vg, cg, head) + brick*head*head*0.6\nb1 = lit*mix(vb, cb, head) + brick*head*head*0.6\npx = fract(x*5 + 0.5*mod(floor(y*5) + 20, 2)) - 0.5\npy = fract(y*5) - 0.5\nflat = max(abs(px), abs(py))\nstud = smoothstep(0.46, 0.43, flat)\nnx = abs(px) > abs(py) ? sign(px) : 0\nny = abs(px) > abs(py) ? 0 : sign(py)\none = max(nx*cos(lamp + x) + ny*sin(lamp + x), 0)\ntwo = max(nx*cos(lamp*0.7 + 2.6 - y) - ny*sin(lamp*0.7 + 2.6 - y), 0)\nwave1 = exp(-30*sqr(rad - front))*beat*1.4\none = stud*(0.07 + 1.1*pow(one, 3) + wave1 + 0.8*smoothstep(0.1, 0.02, flat))\ntwo = stud*1.3*two*two*max(1 - 1.4*one, 0)\nr2a = one*sr + two*fr\ng2a = one*sg + two*fg\nb2a = one*sb + two*fb\narm = 4*ang + 9*log(rad + 0.06)\nswirl = smoothstep(-0.12, 0.12, sin(arm - spin))\nglow = 0.55 + 0.45*sin(arm*0.5 - spin*0.5 + 2.5*rad)\nr3 = swirl*mix(vr, ar, glow) + (1 - swirl)*0.16*vr\ng3 = swirl*mix(vg, ag, glow) + (1 - swirl)*0.16*vg\nb3 = swirl*mix(vb, ab, glow) + (1 - swirl)*0.16*vb\ndim = (0.92 + 0.25*kick)*smoothstep(0, 0.035, abs(gap))*(1 - 0.35*above(gap, 0)*charge)*smoothstep(0.7, 0.2, lum)\nr = r + dim*choose(here, r0, r1, r2a, r3) + 0.3*flash*flash*below(gap, 0)*pr\ng = g + dim*choose(here, g0, g1, g2a, g3) + 0.3*flash*flash*below(gap, 0)*pg\nb = b + dim*choose(here, b0, b1, b2a, b3) + 0.3*flash*flash*below(gap, 0)*pb"
+}

@@ -1,0 +1,40 @@
+{
+  "name": "Bauhaus Kinetic Tiles",
+  "author": "Trance",
+  "description": "A wall of enamel tiles in red, ochre, teal, cream and black, quarter rings and steps with gold between them. Every tile listens to one range of the sound: its rings push outward as that range gets loud, and a hit there swings it a quarter turn, so the rings break apart and join up into new ones. A beat runs over the wall from the middle and makes every tile duck.",
+  "palette": [
+    "#121417",
+    "#d8311f",
+    "#d89222",
+    "#1f6f73",
+    "#ece3cf",
+    "#dcb06b"
+  ],
+  "init": "seed = floor(rand(200))\nwave = 9\ntank_a = 0.75\nmove_a = 1\nlev_a = 1\ntank_b = 0.25\nmove_b = 1\nlev_b = 1\ntank_c = 0.95\nmove_c = 1\nlev_c = 1\ntank_d = 0.45\nmove_d = 1\nlev_d = 1\ntank_e = 0.05\nmove_e = 1\nlev_e = 1\ntank_f = 0.6\nmove_f = 1\nlev_f = 1",
+  "frame": "idle = idle + (below(vol_att, 0.05) - idle)*min(1, dt*(vol_att < 0.05 ? 1.2 : 8))\nsub_s = min(sub_att, 2) + idle*(0.45 + 0.45*sin(time*0.8))\nlow_s = min(low_att, 2) + idle*(0.45 + 0.45*sin(time*0.8 - 1))\nlmid_s = min(lowmid_att, 2) + idle*(0.45 + 0.45*sin(time*0.8 - 2))\nhmid_s = min(highmid_att, 2) + idle*(0.45 + 0.45*sin(time*0.8 - 3))\npres_s = min(presence_att, 2) + idle*(0.45 + 0.45*sin(time*0.8 - 4))\nair_s = min(air_att, 2) + idle*(0.45 + 0.45*sin(time*0.8 - 5))\ntank_a = tank_a + dt*(0.16 + 0.3*sub_s)\ngo = min(above(tank_a, 1)*above(sub, 1.25) + above(tank_a, 1.6), 1)\ntank_a = tank_a*(1 - go)\nturn_a = turn_a + go\nmove_a = go > 0.5 ? 0 : min(move_a + dt*3, 1)\nback = move_a - 1\nshow_a = turn_a + 2.7*back*back*back + 1.7*back*back\nlev_a = lev_a + (min(sub, 2.4) + 0.8*idle*sub_s - lev_a)*min(1, dt*(sub > lev_a ? 24 : 6))\ntank_b = tank_b + dt*(0.16 + 0.3*low_s)\ngo = min(above(tank_b, 1)*above(low, 1.25) + above(tank_b, 1.6), 1)\ntank_b = tank_b*(1 - go)\nturn_b = turn_b + go\nmove_b = go > 0.5 ? 0 : min(move_b + dt*3, 1)\nback = move_b - 1\nshow_b = turn_b + 2.7*back*back*back + 1.7*back*back\nlev_b = lev_b + (min(low, 2.4) + 0.8*idle*low_s - lev_b)*min(1, dt*(low > lev_b ? 24 : 6))\ntank_c = tank_c + dt*(0.16 + 0.3*lmid_s)\ngo = min(above(tank_c, 1)*above(lowmid, 1.25) + above(tank_c, 1.6), 1)\ntank_c = tank_c*(1 - go)\nturn_c = turn_c + go\nmove_c = go > 0.5 ? 0 : min(move_c + dt*3, 1)\nback = move_c - 1\nshow_c = turn_c + 2.7*back*back*back + 1.7*back*back\nlev_c = lev_c + (min(lowmid, 2.4) + 0.8*idle*lmid_s - lev_c)*min(1, dt*(lowmid > lev_c ? 24 : 6))\ntank_d = tank_d + dt*(0.16 + 0.3*hmid_s)\ngo = min(above(tank_d, 1)*above(highmid, 1.25) + above(tank_d, 1.6), 1)\ntank_d = tank_d*(1 - go)\nturn_d = turn_d + go\nmove_d = go > 0.5 ? 0 : min(move_d + dt*3, 1)\nback = move_d - 1\nshow_d = turn_d + 2.7*back*back*back + 1.7*back*back\nlev_d = lev_d + (min(highmid, 2.4) + 0.8*idle*hmid_s - lev_d)*min(1, dt*(highmid > lev_d ? 24 : 6))\ntank_e = tank_e + dt*(0.16 + 0.3*pres_s)\ngo = min(above(tank_e, 1)*above(presence, 1.25) + above(tank_e, 1.6), 1)\ntank_e = tank_e*(1 - go)\nturn_e = turn_e + go\nmove_e = go > 0.5 ? 0 : min(move_e + dt*3, 1)\nback = move_e - 1\nshow_e = turn_e + 2.7*back*back*back + 1.7*back*back\nlev_e = lev_e + (min(presence, 2.4) + 0.8*idle*pres_s - lev_e)*min(1, dt*(presence > lev_e ? 24 : 6))\ntank_f = tank_f + dt*(0.16 + 0.3*air_s)\ngo = min(above(tank_f, 1)*above(air, 1.25) + above(tank_f, 1.6), 1)\ntank_f = tank_f*(1 - go)\nturn_f = turn_f + go\nmove_f = go > 0.5 ? 0 : min(move_f + dt*3, 1)\nback = move_f - 1\nshow_f = turn_f + 2.7*back*back*back + 1.7*back*back\nlev_f = lev_f + (min(air, 2.4) + 0.8*idle*air_s - lev_f)*min(1, dt*(air > lev_f ? 24 : 6))\nhit = above(beat, 0.85)*above(wave, 2.3)\nwave = hit > 0.5 ? 0 : wave + dt*3",
+  "feedback": {
+    "zoom": 1.0,
+    "edge": "black",
+    "decay": 0.25,
+    "drain": 0.005
+  },
+  "layers": [
+    {
+      "type": "shape",
+      "blend": "over",
+      "sides": 4,
+      "radius": 2,
+      "stretch": 1,
+      "color": "#121417",
+      "alpha": 1,
+      "color2": "#121417",
+      "alpha2": 1
+    }
+  ],
+  "post": {
+    "bloom": 0,
+    "vignette": 0.25,
+    "grain": 0.02
+  },
+  "shade": "ix = floor(x*3) + seed\niy = floor(y*3)\nh1 = fract(sin(ix*12.989 + iy*78.233)*4375.5)\nh2 = fract(sin(ix*39.346 + iy*11.135)*2463.4)\nh3 = fract(sin(ix*27.169 + iy*53.711)*3571.9)\nway = h3 < 0.5 ? -1 : 1\nturned = choose(floor(h2*6), show_a, show_b, show_c, show_d, show_e, show_f)\nth = (floor(h1*4) + way*turned)*1.5707963\nca = cos(th)\nsa = sin(th)\naway = length((floor(x*3) + 0.5)/3, (iy + 0.5)/3)\nduck = exp(-sqr((away - wave)*2.6))\ngrow = (abs(ca) + abs(sa))*(1 + 0.3*duck)\nlev = choose(floor(h2*6), lev_a, lev_b, lev_c, lev_d, lev_e, lev_f)\nex = clamp(1 + 0.95*(lev - 0.85), 0.55, 2.4)\npx = (fract(x*3) - 0.5)*grow\npy = (fract(y*3) - 0.5)*grow\nu = px*ca - py*sa + 0.5\nw = px*sa + py*ca + 0.5\nrim = min(min(u, 1 - u), min(w, 1 - w))\nkind = fract(sin(ix*5.77 + iy*63.1)*1931.7)\narcs = below(kind, 0.36)\nbent = above(kind, 0.95)\nquad = 1 - arcs - bent\nl0 = max(length(u, w), 0.02)\nd = pow(l0, ex)*4\nzone = min(floor(d), 4)\nseam = abs(d - clamp(floor(d + 0.5), 1, 4))*l0/(ex*max(d, 0.02))\ne = (u + w)*4 - 2.4\nzone = bent > 0.5 ? clamp(floor(e), 0, 3) + 1 : zone\nseam = bent > 0.5 ? abs(e - clamp(floor(e + 0.5), 1, 3))*0.177 : seam\nsu = floor(u*2)\nsw = floor(w*2)\ng1 = fract(sin(ix*17.31 + iy*41.77 + su*5.31 + sw*9.17)*3917.3)\ng2 = fract(g1*13.7 + h2)\nfu = fract(u*2)\nfw = fract(w*2)\nfu = fract(g1*4) < 0.5 ? 1 - fu : fu\nfw = fract(g1*8) < 0.5 ? 1 - fw : fw\nm = choose(floor(g2*8), 0, 1, 1, 2, 2, 3, 3, 3)\nq0 = max(m == 3 ? max(fu, fw) : length(fu, fw), 0.02)\nq = pow(q0, ex)\nqz = m == 0 ? 2 : m == 3 ? above(q, 0.5)*2 : m == 1 ? 2*above(q, 1) : floor(min(q, 1.4)*2)\nqs = m == 0 ? 1 : m == 3 ? abs(q - 0.5) : m == 1 ? abs(q - 1) : min(abs(q - 0.5), abs(q - 1))\nqs = min(qs*q0/(ex*max(q, 0.01)), min(min(fu, 1 - fu), min(fw, 1 - fw)))*0.5\nzone = quad > 0.5 ? qz + 5 + 3*su + 7*sw : zone\nseam = quad > 0.5 ? qs : seam\nback = quad > 0.5 ? equal(qz, 2) : arcs > 0.5 ? above(zone, 3.5) : bor(equal(zone, 1), equal(zone, 4))\npick = fract(sin(ix*7.13 + iy*31.7 + zone*19.19)*2713.7)\nc = pick < mix(0.3, 0.76, back) ? 0 : 1 + floor(fract(pick*37.7)*4.4)\nc = c > 4.5 ? 2 : c\ntr = choose(c, 0.085, 0.85, 0.12, 0.85, 0.925)\ntg = choose(c, 0.09, 0.19, 0.435, 0.57, 0.89)\ntb = choose(c, 0.10, 0.12, 0.45, 0.13, 0.81)\nlift = 0.5*duck + 0.5*clamp(lev - 0.9, -0.4, 1)\npaper = 0.93 + 0.14*noise(x*90, y*90)*noise(x*7 + 3, y*7)+ 0.3*lift\nline = max(smoothstep(0.016, 0.008, seam), smoothstep(0.02, 0.011, rim))\ngone = smoothstep(-0.004, 0.004, rim)\nr = mix(0.03, mix(tr*paper, 0.86, line*0.9), gone)\ng = mix(0.032, mix(tg*paper, 0.69, line*0.9), gone)\nb = mix(0.038, mix(tb*paper, 0.42, line*0.9), gone)"
+}

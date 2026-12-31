@@ -3,7 +3,7 @@
   "author": "Trance",
   "description": "A pool of black liquid metal over a magnet, seen from above. The bass stands it up in spikes, the cymbals sharpen them, the mids turn the crown, and every spike is lit along its side as it comes round. A dull sheen of the room moves across the surface, with one red light caught in it.",
   "palette": "noir",
-  "frame": "kick = max(kick - dt*3.5, above(beat, 0.85))\nspin = spin + dt*(0.06 + 0.45*min(mid_att, 2))\npush = push + dt*((0.05 + 0.24*min(bass_att, 2.4) + 0.12*kick - tall)*190 - push*8)\ntall = clamp(tall + dt*push, 0.04, 0.6)\npool = 0.54 - 0.12*tall + 0.02*kick\nsharp1 = sharp1 + (3 + 5*min(treb_att, 2) - sharp1)*min(1, dt*6)\nsharp2 = 0.8*sharp1\nrings = rings + dt*(5 + 5*min(low_att, 2))\nroom = room + dt*0.25",
+  "frame": "kick = max(kick - dt*3.5, above(beat, 0.85))\nspin = spin + dt*(0.06 + 0.45*min(mid_att, 2))\npush = push + dt*((0.05 + 0.24*min(bass_att, 2.4) + 0.12*kick - tall)*190 - push*8)\ntall = clamp(tall + dt*push, 0.04, 0.6)\npool = 0.54 - 0.12*tall + 0.02*kick\nsharp1 = sharp1 + (3 + 5*min(treb_att, 2) - sharp1)*min(1, dt*6)\nsharp2 = 0.8*sharp1\nrings = mod(rings + dt*(5 + 5*min(low_att, 2)), tau)\nroom = room + dt*0.25",
   "feedback": {
     "decay": 0.6,
     "blur": 0.2,

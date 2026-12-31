@@ -593,8 +593,11 @@ void TranceTests::renderWritesFrames()
     for (const QStringList &wrong : {QStringList{"--sheet", "100"}, QStringList{"--sheet", "0"},
                                      QStringList{"--sheet", "abc"}, QStringList{"--blend", "abc"},
                                      QStringList{"--blend", "-1"}, QStringList{"--seconds", "nan"},
-                                     QStringList{"--start", "nan"}})
+                                     QStringList{"--seconds", "4000"}, QStringList{"--fps", "59.94"},
+                                     QStringList{"--fps", "500"}, QStringList{"--size", "100x100x5"}})
         QCOMPARE(runCli(render + wrong + QStringList{"-o", sheet}), 1);
+    for (const char *wrong : {"nan", "abc", "-1"})
+        QCOMPARE(runCli(render + QStringList{"--frames", frames, "--start", wrong}), 1);
     QCOMPARE(runCli(QStringList{"trance", "render", "Whitecaps", "--size", "8192x8192", "--sheet", "9", "-o", sheet}), 1);
     QVERIFY(!QFile::exists(sheet));
     QCOMPARE(runCli(render + QStringList{"--sheet", "4", "-o", sheet}), 0);
@@ -602,6 +605,8 @@ void TranceTests::renderWritesFrames()
     // Against a file, which may be shorter than the render.
     write(dir.filePath("song.f32"), QByteArray(48000 * 2 * sizeof(float), 0));
     QCOMPARE(runCli(render + QStringList{"--audio", dir.filePath("song.f32"), "-o", sheet}), 0);
+    write(dir.filePath("empty.f32"), {});
+    QCOMPARE(runCli(render + QStringList{"--audio", dir.filePath("empty.f32"), "-o", sheet}), 0);
     QCOMPARE(runCli(render + QStringList{"--audio", dir.filePath("none.f32"), "-o", sheet}), 1);
 }
 

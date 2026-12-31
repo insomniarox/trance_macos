@@ -1,5 +1,5 @@
 pkgname=trance
-pkgver=0.5.2
+pkgver=0.5.4
 pkgrel=1
 pkgdesc='Music visualizer for the Linux desktop: feedback, flow and spectrum presets you can edit live'
 arch=('x86_64' 'aarch64')

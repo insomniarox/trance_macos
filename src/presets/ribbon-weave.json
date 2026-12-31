@@ -1,0 +1,53 @@
+{
+  "name": "Ribbon Weave",
+  "author": "Trance",
+  "description": "The spectrum woven into bright cloth. The screen is cut into ribbons that slide past one another and pull its colors out into long threads. The voices keep them moving, the pull gets stronger as the music builds, and a hard beat sends every ribbon the other way. When the music stops, the last cloth goes on weaving.",
+  "palette": "cyber",
+  "init": "charge = 0.4\nway = 1",
+  "frame": "charge = min(charge + dt*(0.02 + 0.09*min(vol_att, 2)), 1)\ngo = above(beat, 0.8)*above(charge, 0.999)\ncharge = go > 0.5 ? 0 : charge\nhit = go > 0.5 ? 1 : hit*exp(-dt*2.4)\nway = go > 0.5 ? 0 - way : way\nloud = loud + (min(vol_att, 1) - loud)*min(1, dt*2)\ndrift = drift + dt*(0.7 + 1.2*min(lowmid_att, 2) + 0.8*hit)\nroll = mod(drift, tau)\nslide = (0.006 + 0.008*min(lowmid_att, 2) + 0.012*charge)*way",
+  "feedback": {
+    "edge": "wrap",
+    "decay": "0.993 - 0.043*loud",
+    "blur": 0.05,
+    "drain": "0.002*loud"
+  },
+  "pixel": "row = floor((y + 1)*18)\ndx = slide*sin(row*0.52 + roll)",
+  "background": {
+    "style": "none"
+  },
+  "layers": [
+    {
+      "type": "bars",
+      "layout": "center",
+      "count": 64,
+      "width": 1.0,
+      "height": 1.45,
+      "gap": 0.22,
+      "fade": 0.25,
+      "peaks": false,
+      "symmetric": true,
+      "blend": "max",
+      "alpha": 0.88,
+      "color": "palette(t*1.5 + drift*0.04)",
+      "point": "v = 0.2 + 0.5*v"
+    },
+    {
+      "type": "wave",
+      "source": "mix",
+      "shape": "custom",
+      "samples": 256,
+      "thickness": "3 + 2.4*min(highmid_att, 2)",
+      "blend": "max",
+      "alpha": 0.92,
+      "color": "palette(t + 0.5 + drift*0.05)",
+      "point": "x = 0.22*aspect*sin(t*tau*2 + drift*0.6) + 0.14*v\ny = t*2 - 1"
+    }
+  ],
+  "post": {
+    "bloom": "0.45 + 0.25*hit",
+    "bloomThreshold": 0.6,
+    "contrast": 1.2,
+    "scanlines": 0.14,
+    "vignette": 0.3
+  }
+}
