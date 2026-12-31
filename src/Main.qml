@@ -36,9 +36,10 @@ ApplicationWindow {
     readonly property bool typing: activeFocusItem !== null && activeFocusItem.hasOwnProperty("cursorPosition")
     readonly property bool fullScreen: visibility === Window.FullScreen
     // A window that fills the screen on Windows is shown without the
-    // desktop's compositor, which is what lets the desktop show through, so
-    // glass waits until it is a window again. The setting stays as it is.
-    readonly property bool glassHeld: fullScreen && Qt.platform.os === "windows"
+    // desktop's compositor, which is what lets the desktop show through, and
+    // on macOS on a desktop of its own, with nothing behind it. So glass waits
+    // until it is a window again. The setting stays as it is.
+    readonly property bool glassHeld: fullScreen && Qt.platform.os !== "linux"
     readonly property string glassHeldText: qsTr("Glass is unavailable in full screen")
     Binding { target: Show; property: "glassHeld"; value: win.glassHeld }
     onGlassHeldChanged: if (glassHeld && Settings.glass) toast(glassHeldText)

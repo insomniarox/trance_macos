@@ -1,6 +1,8 @@
 #include "metalitem.h"
 
+#import <AppKit/AppKit.h>
 #import <Metal/Metal.h>
+#include <QGuiApplication>
 #include <QQuickWindow>
 #include <QSGSimpleTextureNode>
 
@@ -71,6 +73,32 @@ private:
     bool m_due = false;
     QObject m_here; // Goes first, and with it the connection.
 };
+
+// Behind a window with a title bar macOS paints its own gray, however clear
+// the window's color, and glass showed that instead of the desktop.
+static void matchBackground(QQuickWindow *window) {
+    if (QGuiApplication::platformName() != "cocoa" || !window->handle())
+        return;
+    NSView *view = (__bridge NSView *)reinterpret_cast<void *>(window->winId());
+    const bool clear = window->color().alpha() == 0;
+    view.window.backgroundColor = clear ? NSColor.clearColor : NSColor.windowBackgroundColor;
+    // The bar was painted by that too, and stays as it is without glass.
+    NSView *bar = [view.window standardWindowButton:NSWindowCloseButton].superview;
+    bar.wantsLayer = YES;
+    [view.window.effectiveAppearance performAsCurrentDrawingAppearance:^{
+        bar.layer.backgroundColor = clear ? NSColor.windowBackgroundColor.CGColor : nil;
+    }];
+}
+
+void MetalItem::itemChange(ItemChange change, const ItemChangeData &data) {
+    QQuickItem::itemChange(change, data);
+    if (change != ItemSceneChange || !data.window)
+        return;
+    // Later, as macOS has no window yet while this one is being made.
+    const auto match = [window = data.window] { matchBackground(window); };
+    connect(data.window, &QQuickWindow::colorChanged, data.window, match, Qt::QueuedConnection);
+    QMetaObject::invokeMethod(data.window, match, Qt::QueuedConnection);
+}
 
 QSGNode *MetalItem::updatePaintNode(QSGNode *old, UpdatePaintNodeData *) {
     auto *node = static_cast<MetalNode *>(old);

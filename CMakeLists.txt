@@ -126,7 +126,7 @@ elseif(APPLE)
         src/metal/metalgl.mm src/metal/metalgl.h src/metal/metalitem.mm src/metal/metalitem.h
         src/metal/shadertranslation.cpp src/metal/shadertranslation.h)
     set_source_files_properties(src/audiocapture_macos.mm src/metal/metalgl.mm src/metal/metalitem.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
-    target_link_libraries(trance_core PUBLIC "-framework Metal" "-framework Foundation")
+    target_link_libraries(trance_core PUBLIC "-framework Metal" "-framework AppKit")
     # Apple's own OpenGL header, for the types and names, marks every call as
     # deprecated, a warning a line.
     target_compile_definitions(trance_core PUBLIC GL_SILENCE_DEPRECATION)
