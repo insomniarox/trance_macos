@@ -1,4 +1,4 @@
-// What is playing on macOS: not asked of anything yet, so no title shows.
+// Track titles are left out on macOS, see docs/adr/0002, so none ever shows.
 #include "nowplaying.h"
 
 NowPlaying::NowPlaying(QObject *parent) : QObject(parent) {}

@@ -222,7 +222,7 @@ ApplicationWindow {
         }
     }
     Shortcut {
-        sequence: "N"; enabled: !win.typing
+        sequence: "N"; enabled: !win.typing && !Ui.mac
         onActivated: {
             const style = Settings.cycleTitleStyle()
             win.toast(style === "corner" ? qsTr("Track titles in the corner")
