@@ -7,7 +7,7 @@
 cmake_minimum_required(VERSION 3.21)
 set(CMAKE_OSX_DEPLOYMENT_TARGET 15.0)
 project(trance_metal_tests LANGUAGES CXX)
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_AUTOMOC ON)
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
@@ -18,7 +18,8 @@ set(S ${CMAKE_CURRENT_SOURCE_DIR}/../../src)
 
 # The engine with the OpenGL found in a folder; none is Qt's own.
 function(engine name folder)
-    add_library(engine-${name} STATIC ${S}/engine.cpp ${S}/brush.cpp ${S}/mesh.cpp ${S}/wake.cpp ${S}/shadertext.cpp
+    add_library(engine-${name} STATIC ${S}/engine.cpp ${S}/brush.cpp ${S}/cover.cpp ${S}/mesh.cpp ${S}/morph.cpp ${S}/sparks.cpp
+        ${S}/wake.cpp ${S}/shadertext.cpp
         ${S}/expr.cpp ${S}/preset.cpp ${S}/presetdocs.cpp ${S}/audio.cpp ${ARGN})
     if(folder)
         target_include_directories(engine-${name} BEFORE PUBLIC ${folder})
@@ -33,7 +34,7 @@ endfunction()
 engine(nothing ${CMAKE_CURRENT_SOURCE_DIR}/nothing)
 if(APPLE)
     enable_language(OBJCXX)
-    set(CMAKE_OBJCXX_STANDARD 17)
+    set(CMAKE_OBJCXX_STANDARD 20)
     set(CMAKE_OBJCXX_FLAGS "${CMAKE_OBJCXX_FLAGS} -fobjc-arc")
     engine(metal ${S}/metal ${S}/metal/metalgl.mm ${S}/metal/shadertranslation.cpp ${S}/metal/metalitem.mm
         ${S}/metal/metalitem.h ${S}/shaderworker.cpp)
