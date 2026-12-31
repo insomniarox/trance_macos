@@ -85,7 +85,7 @@ jobs:
             browserStarCost editorTickCost mashupExposureAudit
             captureListsWhatThereIsToHear captureLeavesOutWhatIsNotPluggedIn captureStartsAndStops
             captureHearsWhatPlays demoTrackIsHeard aPlayerThatQuitsIsHeardToStop
-            titlesFollowWhatWindowsSaysIsPlaying themeFollowsHyprlandRounding
+            aRefusalIsSaid titlesFollowWhatWindowsSaysIsPlaying themeFollowsHyprlandRounding
         run: |
           mkdir -p logs; cd build/tests
           ./trance_tests -functions 2>/dev/null | sed -n 's/()$//p' |
@@ -123,6 +123,38 @@ jobs:
             echo "::error title=Tests::Failed or stopped:" $failed "- skipped:" $skipped
             exit 1
           fi
+
+      # The runner's sound card has nothing to hear it by. A virtual one gives
+      # out what is played as an input too, so a tone that comes and goes can be
+      # heard by every kind of source. Permission is given, or refused, where
+      # macOS keeps it, which only a machine like this one lets a program do.
+      - name: Hearing
+        run: |
+          brew install --quiet --cask blackhole-2ch; brew install --quiet switchaudio-osx
+          cat > permission.sh <<'S'
+          for db in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "/Library/Application Support/com.apple.TCC/TCC.db"; do
+            for service in AudioCapture Microphone; do
+              for client in /bin/bash /opt/hca/hosted-compute-agent "$PWD/build/tests/trance_tests" \
+                  "$(ps -axo comm | grep -m1 Runner.Worker)" "$(ps -axo comm | grep -m1 Runner.Listener)"; do
+                sudo sqlite3 "$db" "insert or replace into access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier, flags) values ('kTCCService$service', '$client', 1, $1, 3, 1, 'UNUSED', 0)"
+              done
+            done
+          done
+          sudo killall tccd coreaudiod || true
+          sleep 4
+          S
+          test() { perl -e 'alarm shift; exec @ARGV' 200 build/tests/trance_tests "$@"; }
+          bash permission.sh 0
+          SwitchAudioSource -t output -s 'BlackHole 2ch'; SwitchAudioSource -t input -s 'BlackHole 2ch'
+          TRANCE_TEST_REFUSED=1 test aRefusalIsSaid
+          bash permission.sh 2
+          build/trance sources
+          export TRANCE_TEST_HEARS=afplay TRANCE_TEST_DEVICE=BlackHole
+          test demoTrackIsHeard aPlayerThatQuitsIsHeardToStop
+          python3 -I tests/tone.py tone.wav
+          while :; do afplay tone.wav; sleep 4; done & tone=$!
+          test captureHearsWhatPlays captureStartsAndStops
+          kill $tone
 
       - uses: actions/upload-artifact@v7
         if: always()
